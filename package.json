@@ -1,0 +1,18 @@
+{
+  "name": "gr-frames-fonte",
+  "version": "2.3.9",
+  "private": true,
+  "type": "module",
+  "description": "Fonte legível do GR Frames. O build grava app.min.js e style.min.css em ../GRB/frames.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tests/run.mjs ../GRB/frames",
+    "medir": "node tools/anim.mjs ../GRB/frames",
+    "app": "rsync -a --delete ../GRB/frames/ app/"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "playwright": "1.48.2",
+    "prettier": "^3.0.0"
+  }
+}

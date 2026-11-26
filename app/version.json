@@ -1,0 +1,109 @@
+{
+ "version": "2.3.9",
+ "date": "2026-11-21",
+ "history": [
+  {
+   "version": "2.3.9",
+   "date": "2026-11-22",
+   "notes": [
+    "Aparelho entra mais rápido, lupa abre sem quicar, troca de cor mais curta, e as dicas dos ícones abrem na hora depois da primeira."
+   ]
+  },
+  {
+   "version": "2.3.8",
+   "date": "2026-11-22",
+   "notes": [
+    "iPhone Duo abre e fecha em 3D de verdade, como um livro: a tampa gira na dobradiça com perspectiva e luz, e o site aparece nítido nas duas telas durante a dobra (antes ficava borrado)."
+   ]
+  },
+  {
+   "version": "2.3.7",
+   "date": "2026-11-22",
+   "notes": [
+    "iPhone com mais duas cores: Cosmic Orange e Deep Blue, além de Silver, Black, Glacier e Burgundy."
+   ]
+  },
+  {
+   "version": "2.3.6",
+   "date": "2026-11-21",
+   "notes": [
+    "Menus e o painel de atalhos nascem do botão que os abriu e saem com suavidade, sem o balanço de antes."
+   ]
+  },
+  {
+   "version": "2.3.5",
+   "date": "2026-11-21",
+   "notes": [
+    "Respostas imediatas: o vidro dos seletores sai na hora em direção ao botão (antes esperava quase meio segundo), e interruptores, avisos e grupos usam as mesmas curvas."
+   ]
+  },
+  {
+   "version": "2.3.4",
+   "date": "2026-11-21",
+   "notes": [
+    "Painel lateral abre e fecha numa etapa só: painel, aparelho e barra de cima deslizam juntos, e apertar P no meio inverte na hora."
+   ]
+  },
+  {
+   "version": "2.3.3",
+   "date": "2026-11-21",
+   "notes": [
+    "Girar o iPhone, o iPad e o Duo aberto com o site aceso: a tela não apaga mais durante o giro."
+   ]
+  },
+  {
+   "version": "2.3.2",
+   "date": "2026-11-21",
+   "notes": [
+    "iPhone Pro e Pro Max: a troca acontece no lugar, sem recarregar o site. Com zoom fixo, o aparelho cresce ou encolhe até o tamanho do outro modelo."
+   ]
+  },
+  {
+   "version": "2.3.1",
+   "date": "2026-11-21",
+   "notes": [
+    "Trocar de aparelho e de modelo não apaga mais a tela: o aparelho atual fica aceso até o novo estar pronto, e os dois se cruzam."
+   ]
+  },
+  {
+   "version": "2.3.0",
+   "date": "2026-11-21",
+   "notes": [
+    "Pesquise no Google sem sair do app: digite o que procura no campo da lateral ou na barra do aparelho, e o resultado abre dentro do aparelho, no tamanho dele.",
+    "Abre mais rápido: o logo da lateral passou de 221 KB para 2 KB."
+   ]
+  },
+  {
+   "version": "2.2.0",
+   "date": "2026-10-06",
+   "notes": [
+    "iPhone Duo abre e fecha como no vídeo da Apple: deitado, como um livro, e a tela nunca apaga — o conteúdo segura o lugar, se estica com a dobradiça e entra em foco na outra tela.",
+    "Android mais fiel: Pixel 10 Pro com o Chrome e Galaxy S25 com o Samsung Internet, barras de status do Android 16 e da One UI 7 e as cores oficiais.",
+    "Ícones do Android trocados pelos Material Symbols, os do próprio Google."
+   ]
+  },
+  {
+   "version": "2.1.0",
+   "date": "2026-10-06",
+   "notes": [
+    "Site de exemplo para conhecer o app sem abrir uma pasta.",
+    "Novos aparelhos: iPhone Pro Max, Android (Pixel e Galaxy) e tela de tamanho livre.",
+    "Exportar a página inteira, nos tamanhos das redes sociais, em PNG, JPG ou WebP, com fundo de imagem.",
+    "Composição com os aparelhos que você escolher.",
+    "Vídeo com duração e velocidade ajustáveis, gravando só o aparelho.",
+    "Apresentação para o cliente num único arquivo, sem servidor.",
+    "Funciona sem internet depois da primeira visita, avisa quando há versão nova e mostra o espaço guardado."
+   ]
+  },
+  {
+   "version": "2.0.0",
+   "date": "2026-10-05",
+   "notes": [
+    "Abrir e fechar do iPhone Duo em 3D, giro e troca de aparelho com continuidade.",
+    "Liquid Glass na interface, nos temas claro e escuro.",
+    "Seletor de resolução no Mac e no MacBook.",
+    "Leitura de pastas também sem servidor e aberto direto do disco."
+   ]
+  }
+ ]
+}

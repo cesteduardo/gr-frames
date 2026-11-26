@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GR Frames</title>
+<meta name="description" content="Veja seu site dentro de iPhone, iPhone Duo, iPad, MacBook e Mac, e exporte mockups em PNG e vídeo. GR Brands.">
+<meta property="og:title" content="GR Frames">
+<meta property="og:description" content="Seu site dentro do aparelho, em segundos. Mockups em PNG e vídeo.">
+<meta property="og:image" content="assets/icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/Logo1-favicon.ico" sizes="any">
+<link rel="icon" href="assets/Logo1-favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/Logo1-touch.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.min.css?v=2.3.9">
+</head>
+<body>
+
+<aside class="side" id="side" aria-label="Projeto e exportação">
+  <header class="side__head">
+    <a class="brand" href="./" aria-label="GR Brands · GR Frames">
+      <img src="assets/Logo1-app.webp" alt="GR Brands" width="230" height="60">
+      <span class="brand__app">Frames</span>
+    </a>
+    <span class="badge" title="Versão completa">Pro</span>
+  </header>
+
+  <div class="side__scroll">
+    <!-- projeto aberto -->
+    <section class="block" id="projBlock" hidden>
+      <div class="proj">
+        <div class="proj__top">
+          <span class="proj__ic" aria-hidden="true"><svg data-sf="folder.fill" viewBox="0 0 20 20"><path d="M2.5 5.5c0-1.1.9-2 2-2h3.3l1.7 1.8h6c1.1 0 2 .9 2 2v7.2c0 1.1-.9 2-2 2h-11c-1.1 0-2-.9-2-2z"/></svg></span>
+          <span class="proj__txt"><strong class="proj__name" id="projName"></strong><span class="proj__mode"><i class="live" id="projLive"></i><span id="projMode"></span></span></span>
+          <button class="proj__x" id="closeProj" type="button" title="Fechar o projeto" aria-label="Fechar o projeto"><svg data-sf="xmark" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg></button>
+        </div>
+        <label class="field">
+          <span>Endereço na barra do navegador</span>
+          <span class="field__in"><i>https://</i><input id="domainInput" type="text" spellcheck="false"></span>
+        </label>
+        <div class="proj__acts">
+          <button class="btn btn--sm" id="sidePop" type="button" title="Abrir a página numa aba do navegador"><svg data-sf="arrow.up.right.square" viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3.5h5.5V9M16.5 3.5 9 11M14 12v3.5c0 .6-.4 1-1 1H4.5c-.6 0-1-.4-1-1V7c0-.6.4-1 1-1H8"/></svg>Nova aba</button>
+          <button class="btn btn--sm" id="refreshFolder" type="button" title="Enviar a pasta de novo para ver as mudanças" hidden><svg data-sf="arrow.clockwise" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3.5M6.5 7 10 3.5 13.5 7M4 12.5v2.3c0 .7.6 1.2 1.2 1.2h9.6c.7 0 1.2-.5 1.2-1.2v-2.3"/></svg>Atualizar</button>
+        </div>
+      </div>
+      <h2 class="block__t">Páginas <span class="count" id="pageCount"></span></h2>
+      <input class="pagefilter" id="pageFilter" type="search" placeholder="Buscar página" spellcheck="false" aria-label="Buscar página" hidden>
+      <ul class="pages" id="pages"></ul>
+    </section>
+
+    <!-- abrir: área grande de soltar a pasta (vira um botão compacto com projeto aberto) -->
+    <section class="block block--open" aria-labelledby="tOpen">
+      <h2 class="block__t" id="tOpen">Abrir</h2>
+      <button class="dropzone" id="openFolder" type="button">
+        <span class="dropzone__ic"><svg data-sf="folder.fill" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5c0-1.1.9-2 2-2h3.3l1.7 1.8h6c1.1 0 2 .9 2 2v7.2c0 1.1-.9 2-2 2h-11c-1.1 0-2-.9-2-2z"/></svg></span>
+        <span class="dropzone__txt"><strong>Arraste a pasta do site</strong><small>ou clique para escolher · precisa ter um <code>index.html</code></small></span>
+        <span class="dropzone__short">Abrir outra pasta</span>
+      </button>
+      <input type="file" id="dirInput" webkitdirectory directory multiple hidden>
+      <button class="linkbtn sample-link" id="openSample" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8l1.8 4.4 4.7.4-3.6 3 1.1 4.6L10 12.8l-4 2.4 1.1-4.6-3.6-3 4.7-.4z"/></svg>Ver com um site de exemplo</button>
+      <form class="urlform" id="urlForm" autocomplete="off">
+        <span class="urlform__ic" aria-hidden="true"><svg data-sf="globe" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M2.8 10h14.4M10 2.8c2 2 2.9 4.4 2.9 7.2s-.9 5.2-2.9 7.2c-2-2-2.9-4.4-2.9-7.2s.9-5.2 2.9-7.2z"/></svg></span>
+        <input id="urlInput" type="text" placeholder="Pesquise ou digite o site" title="Pesquise no Google ou digite um endereço (site.com, localhost:5173)" spellcheck="false" enterkeyhint="go" aria-label="Pesquisar no Google ou abrir um endereço">
+        <button class="btn btn--sm" type="submit">Ir</button>
+      </form>
+    </section>
+
+    <!-- exportação -->
+    <section class="block" id="sideExport" aria-labelledby="tExp">
+      <h2 class="block__t" id="tExp">Exportar</h2>
+      <div class="lgseg sideseg" id="sideBg" role="radiogroup" aria-label="Fundo da imagem"></div>
+      <input type="color" id="sideColor" class="sr" tabindex="-1" aria-label="Cor do fundo">
+      <input type="file" id="sideBgImg" accept="image/*" hidden>
+      <div class="exp2">
+        <label class="mini-sel"><span class="sr">Tamanho</span><select id="sideSize" aria-label="Tamanho da imagem"></select></label>
+        <div class="lgseg fmtseg" id="sideFmt" aria-label="Formato do arquivo"></div>
+      </div>
+      <label class="switch exprow" title="Marca d'água GR Brands. no canto da imagem"><span>Marca d'água GR Brands.</span><input type="checkbox" id="sideWm"><i></i></label>
+      <div class="expgrid">
+        <button class="btn btn--primary btn--wide" id="sidePng" type="button"><svg data-sf="square.and.arrow.down" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.5M6.2 8.8 10 12.6l3.8-3.8M4 13.5v1.8c0 .7.6 1.2 1.2 1.2h9.6c.7 0 1.2-.5 1.2-1.2v-1.8"/></svg><span>Salvar PNG</span></button>
+        <button class="tile" id="sideCombo" type="button"><svg data-sf="rectangle.3.offgrid" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="3.5" width="11" height="7.5" rx="1"/><path d="M4 13.5h14"/><rect x="1.8" y="7.5" width="4.4" height="8" rx="1"/></svg><span>Composição</span><small>à sua escolha</small></button>
+        <button class="tile" id="sideVideo" type="button"><svg data-sf="video" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5" width="11" height="10" rx="2"/><path d="m13.5 9 4-2.5v7l-4-2.5"/></svg><span>Vídeo</span><small>15 s rolando</small></button>
+        <button class="tile" id="sidePresent" type="button"><svg data-sf="play.rectangle" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M10 13.5v3M7 16.5h6M8.5 6.6v4l3.4-2z"/></svg><span>Apresentar</span><small>tela ou arquivo</small></button>
+      </div>
+    </section>
+
+    <section class="block" id="recentBlock" hidden>
+      <h2 class="block__t">Recentes</h2>
+      <ul class="recent" id="recent"></ul>
+    </section>
+  </div>
+
+  <footer class="side__foot">
+    <button class="linkbtn" id="sideAbout" type="button" title="Versão, novidades, dados guardados e erros"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M10 9v4.6M10 6.4v.2"/></svg><span>Sobre</span></button>
+    <button class="linkbtn" id="sideKeys" type="button" title="Atalhos do teclado (?)"><svg data-sf="keyboard" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="10" rx="2"/></svg><span class="sr">Atalhos</span><kbd>?</kbd></button>
+    <a class="credit" href="https://grbrands.com.br" target="_blank" rel="noopener"><img src="assets/Logo1-icone.svg" alt="" width="12" height="12"> <b>GR Brands<span class="dot">.</span></b></a>
+  </footer>
+</aside>
+
+<main class="main">
+  <header class="bar">
+    <button class="btn btn--icon" id="toggleSide" type="button" title="Mostrar ou esconder os projetos (P)" aria-label="Projetos">
+      <svg data-sf="sidebar.left" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="M7.5 4v12"/></svg>
+    </button>
+
+    <div class="seg" id="deviceSeg" role="radiogroup" aria-label="Aparelho">
+      <button type="button" data-device="iphone" role="radio" title="iPhone (1)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="1.8" width="9" height="16.4" rx="2.4"/><path d="M8.6 4.2h2.8"/></svg>
+        <span>iPhone</span>
+      </button>
+      <button type="button" data-device="duo" role="radio" title="iPhone Duo, o dobrável (2)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3.5" width="16" height="13" rx="2.2"/><path d="M10 3.5v13"/></svg>
+        <span>Duo</span>
+      </button>
+      <button type="button" data-device="ipad" role="radio" title="iPad mini (3)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="1.8" width="13" height="16.4" rx="2.2"/></svg>
+        <span>iPad mini</span>
+      </button>
+      <button type="button" data-device="macbook" role="radio" title="MacBook (4)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="4" width="13" height="9" rx="1.2"/><path d="M1.5 15.5h17"/></svg>
+        <span>MacBook</span>
+      </button>
+      <button type="button" data-device="android" role="radio" title="Android (6)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.2" y="1.8" width="9.6" height="16.4" rx="2.2"/><circle cx="10" cy="4.3" r=".7" fill="currentColor" stroke="none"/></svg>
+        <span>Android</span>
+      </button>
+      <button type="button" data-device="livre" role="radio" title="Tela de tamanho livre (7)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.2" y="3.5" width="15.6" height="13" rx="1.8"/><path d="M2.2 7h15.6M11.5 10.5h3.5v3.5M8.5 13.5H5V10"/></svg>
+        <span>Livre</span>
+      </button>
+      <!-- iMac 24": o desenho continua no app.js e no style.css (DEVICES.imac); para ligar, ponha aqui um botão com data-device="imac". -->
+      <button type="button" data-device="mac" role="radio" title="Mac com Studio Display (5)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.8" y="3" width="16.4" height="10.4" rx="1.3"/><path d="M8.2 13.4h3.6v3.4H8.2zM7 16.8h6"/></svg>
+        <span>Mac</span>
+      </button>
+    </div>
+
+    <span class="sep" aria-hidden="true"></span>
+    <div class="grp grp--fin"><div class="swatches" id="swatches" aria-label="Acabamento"></div>
+    <span class="swname" id="swName"></span></div>
+    <div class="grp grp--auto"><button class="btn morph" id="foldBtn" type="button" title="Abrir ou fechar o iPhone Duo" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect class="leaf l" x="6" y="3.5" width="8" height="13" rx="1.6"/><rect class="leaf r" x="6" y="3.5" width="8" height="13" rx="1.6"/></svg>
+      <span>Fechado</span>
+    </button>
+    <button class="btn morph" id="modelBtn" type="button" title="Modelo do aparelho" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="6" height="11" rx="1.6"/><rect x="11" y="2.5" width="6.5" height="15" rx="1.8"/></svg>
+      <span>Pro</span>
+    </button>
+    <button class="btn morph" id="sizeBtn" type="button" title="Tamanho da tela livre" aria-haspopup="menu" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V3h4M17 13v4h-4M3 3l5.5 5.5M17 17l-5.5-5.5"/></svg>
+      <span>1280 × 800</span>
+    </button>
+    <button class="btn morph" id="scaleBtn" type="button" title="Resolução da tela: menos pontos, texto do site maior" aria-haspopup="menu" hidden>
+      <svg data-sf="textformat.size" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15.5 6.6 6h.8l3.6 9.5M4.3 12.3h5.4M11.5 15.5l2.7-7h.6l2.7 7M12.5 13.2h4"/></svg>
+      <span>Padrão</span>
+    </button>
+    <button class="btn morph" id="rotateBtn" type="button" title="Em pé ou deitado" hidden>
+      <svg data-sf="rotate.right" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9.5a6 6 0 0 1 10.3-4.2M14.5 2.8v2.8h-2.8"/><rect x="6" y="9" width="8" height="8" rx="1.5"/></svg>
+      <span>Em pé</span>
+    </button></div>
+
+    <div class="bar__end">
+      <div class="itogs" role="group" aria-label="Exibição">
+        <label class="itog" data-tip="Navegador"><input type="checkbox" id="chromeTog" checked><svg data-sf="macwindow" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M2.5 7.5h15"/><circle cx="5.2" cy="5.5" r=".7" fill="currentColor" stroke="none"/><circle cx="7.4" cy="5.5" r=".7" fill="currentColor" stroke="none"/></svg><span class="sr">Barras do navegador e do sistema</span></label>
+        <label class="itog" data-tip="Reflexo"><input type="checkbox" id="glareTog" checked><svg data-sf="sparkles" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="2.5"/><path d="M6.5 9.5 10.5 5.5M6.5 13 13.5 6"/></svg><span class="sr">Reflexo do vidro</span></label>
+        <label class="itog" data-tip="Modo escuro"><input type="checkbox" id="darkTog"><svg data-sf="moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.2A6.5 6.5 0 0 1 7.8 4a6.5 6.5 0 1 0 8.2 8.2z"/></svg><span class="sr">Aparelho, site e fundo no modo escuro</span></label>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="zoom" id="zoomBox" title="Zoom: Ctrl + roda do mouse, ou as teclas + e −. Arraste o fundo para mover.">
+        <button type="button" id="zoomOut" aria-label="Diminuir">−</button>
+        <button type="button" id="zoomFit" title="Ajustar e centralizar (0)">Ajustar</button>
+        <button type="button" id="zoomScreen" title="Encher a vista só com a tela (T)" hidden>Tela</button>
+        <button type="button" id="zoomIn" aria-label="Aumentar">+</button>
+      </div>
+      <button class="btn btn--icon grp" id="compareBtn" type="button" title="Comparar iPhone e MacBook ao vivo (C)" aria-label="Comparar">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1.8" y="5" width="4.6" height="9" rx="1.2"/><rect x="8.2" y="4" width="10" height="7.2" rx="1"/><path d="M7.2 14.6h12"/></svg>
+      </button>
+      <button class="btn btn--icon grp" id="loupeBtn" type="button" title="Lupa: ler o site em tamanho real (L)" aria-label="Lupa">
+        <svg data-sf="plus.magnifyingglass" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.6 12.6 17 17"/></svg>
+      </button>
+      <button class="btn btn--icon grp" id="reloadBtn" type="button" title="Recarregar o site (R)" aria-label="Recarregar">
+        <svg data-sf="arrow.clockwise" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.3h-3.3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="stagewrap">
+    <div class="stage" id="stage">
+      <div class="holder" id="holder"><div id="device"></div></div>
+    </div>
+    <span class="readout" id="readout"></span>
+  </div>
+  <p class="notice" id="notice" hidden></p>
+  <div class="expmenu resmenu" id="resMenu" role="menu" hidden></div>
+  <div class="keys" id="keys" hidden><div class="keys__box">
+    <h3>Atalhos</h3>
+    <dl>
+      <dt>1 a 7</dt><dd>iPhone, Duo, iPad mini, MacBook, Mac, Android, Tela livre</dd>
+      <dt>E</dt><dd>Salvar o PNG</dd>
+      <dt>F</dt><dd>Apresentar ao cliente (Esc sai)</dd>
+      <dt>S</dt><dd>Rolagem automática, na apresentação</dd>
+      <dt>C</dt><dd>Comparar iPhone e MacBook ao vivo</dd>
+      <dt>L</dt><dd>Lupa: ler em tamanho real</dd>
+      <dt>T</dt><dd>Só a tela (Mac e MacBook)</dd>
+      <dt>0</dt><dd>Ajustar e centralizar</dd>
+      <dt>+ −</dt><dd>Zoom (ou Ctrl + roda do mouse)</dd>
+      <dt>R</dt><dd>Recarregar o site</dd>
+      <dt>P</dt><dd>Mostrar ou esconder o painel lateral</dd>
+      <dt>?</dt><dd>Esta lista</dd>
+    </dl>
+  </div></div>
+  <div class="keys about" id="about" hidden><div class="keys__box" role="dialog" aria-modal="true" aria-label="Sobre o GR Frames">
+    <div class="ab-top"><div class="seg ab-tabs" id="aboutTabs"></div><button type="button" class="proj__x" id="aboutClose" aria-label="Fechar"><svg data-sf="xmark" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg></button></div>
+    <div id="aboutBody"></div>
+  </div></div>
+  <button class="exit" id="exitBtn" type="button">Sair da tela cheia <kbd>Esc</kbd></button>
+  <div class="present-mark" id="presentMark" hidden><img src="assets/Logo1-icone.svg" alt="" width="18" height="18"><b>GR Brands<span class="dot">.</span></b></div>
+</main>
+
+<div class="drop" id="drop" hidden><div class="drop__box">Solte a pasta para abrir<small>O site abre no aparelho escolhido.</small></div></div>
+
+<script src="config.js"></script>
+<script src="assets/sf-icons.js?v=2.3.9"></script>
+<script src="assets/liquid-glass.js?v=2.3.9"></script>
+<script src="assets/direct.js?v=2.3.9"></script>
+<script src="assets/exemplo.js?v=2.3.9"></script>
+<!-- código do app, por assunto (o build junta e compacta tudo em app.min.js) -->
+<script src="app.min.js?v=2.3.9"></script>
+<script src="assets/busca.js?v=2.3.9"></script>
+</body>
+</html>
