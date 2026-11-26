@@ -1,7 +1,17 @@
 {
- "version": "2.3.9",
- "date": "2026-11-21",
+ "version": "2.4.0",
+ "date": "2026-11-26",
  "history": [
+  {
+   "version": "2.4.0",
+   "date": "2026-11-26",
+   "notes": [
+    "MacBook Neo: novo modelo no botão do MacBook, desenhado pela foto oficial, sem entalhe e com as quatro cores (Silver, Blush, Citrus e Indigo). A tela abre em 1408 × 881, como o Neo vem de fábrica, com 1637, 1204 e 1024 no seletor.",
+    "iPhone Duo abre e fecha na hora do clique: o app deixa tudo pronto enquanto o Duo está parado. A tampa agora tem espessura, com a borda de metal aparecendo no meio do giro, e a luz e a sombra acompanham o ângulo.",
+    "Comparar entra só depois de os dois sites carregarem, sem travar. Apresentar troca só o fundo, sem piscar o aparelho.",
+    "Com \"reduzir movimento\" ligado no sistema, nada se desloca, mas as trocas ainda esmaecem de leve."
+   ]
+  },
   {
    "version": "2.3.9",
    "date": "2026-11-22",

@@ -329,6 +329,23 @@ const DEVICES = {
     },
   },
   MODELS = {
+    // MacBook Neo (apple.com/macbook-neo/specs): 13" 2408 × 1506, 297,5 mm,
+    // sem entalhe. Cores amostradas nas fotos oficiais (tampas e frente Citrus).
+    macbook: {
+      pro: { name: 'MacBook Pro 14"', short: "Pro 14", k: 1, mm: 312.6 },
+      neo: {
+        name: "MacBook Neo",
+        short: "Neo",
+        k: 1,
+        mm: 297.5,
+        finishes: {
+          Silver: { swatch: "#d8d9db", neo: 1 },
+          Blush: { swatch: "#d9c2c2", neo: 1 },
+          Citrus: { swatch: "#c3c172", neo: 1 },
+          Indigo: { swatch: "#535e74", neo: 1 },
+        },
+      },
+    },
     iphone: {
       pro: { name: "iPhone 18 Pro", short: "Pro", vp: 402, k: 1, mm: 71.5 },
       max: {
@@ -418,8 +435,9 @@ const DEVICES = {
       : null,
   model = (e = prefs.device) => MODELS[e]?.[modelId(e)] || null,
   devName = (e = prefs.device) => model(e)?.name || DEVICES[e].name,
-  finishesOf = (e) =>
-    e === "android" ? model(e).finishes : DEVICES[e].finishes,
+  finishesOf = (e) => model(e)?.finishes || DEVICES[e].finishes,
+  // chave da cor guardada: modelos com cores próprias guardam a sua
+  finishKey = (e) => (model(e)?.finishes ? e + "-" + modelId(e) : e),
   FREE_PRESETS = [
     [360, 800, "Celular pequeno"],
     [390, 844, "Celular"],
@@ -460,6 +478,7 @@ function finishVars(e, t) {
       "--deep-hi": shade(t.deep, 0.28),
       "--deep-lo": shade(t.deep, -0.22),
     };
+  if (t.neo) return neoVars(t.swatch);
   const a = {};
   for (const n of Object.keys(t)) n !== "swatch" && (a["--" + n] = t[n]);
   return (
@@ -467,6 +486,41 @@ function finishVars(e, t) {
       ? "rgba(205,222,255,.34)"
       : "rgba(255,246,232,.32)"),
     a
+  );
+}
+/* MacBook Neo: cada tom é a cor da tampa (foto "tampas") × a + 255 × b,
+   com a e b medidos na frente oficial do Citrus, linha a linha. */
+function neoVars(e) {
+  const t = parseInt(e.slice(1), 16),
+    a = [t >> 16, (t >> 8) & 255, t & 255],
+    n = (s, i) =>
+      "#" +
+      a
+        .map((r) =>
+          Math.max(0, Math.min(255, Math.round(r * s + 255 * i)))
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join(""),
+    o = {
+      "--m0": n(0.667, -0.012),
+      "--m1": n(0.938, 0.02),
+      "--m2": e,
+      "--m3": n(1, 0.031),
+      "--nb-hi": n(1, 0.227),
+      "--nb-flat": n(0.938, 0.13),
+      "--nb-mid": n(0.938, 0.05),
+      "--nb-dk": n(0.926, -0.128),
+      "--nb-lip": n(0.938, 0.028),
+      "--nb-n0": n(0.963, 0.17),
+      "--nb-n1": n(0.914, 0.29),
+      "--nb-foot": n(0.765, 0.246),
+    };
+  return (
+    (o["--sheen"] = hexDark(e)
+      ? "rgba(205,222,255,.34)"
+      : "rgba(255,246,232,.32)"),
+    o
   );
 }
 const macMenuRight = () =>
@@ -588,7 +642,15 @@ const macMenuRight = () =>
       <div class="ios-home"></div>
     </div><i class="rim pd-rim"></i><div class="glare"></div></div></div>
   </div>`,
-    macbook: () => `<div class="dev macbook unit">
+    macbook: (e = modelId("macbook")) =>
+      e === "neo"
+        ? `<div class="dev macbook neo unit">
+    <div class="mb-lid"><div class="mb-bezel"><i class="nb-cam"></i><div class="screen mb-screen">
+      ${macMenu()}${safariMac()}<div class="viewport"></div>
+    </div><i class="rim mb-rim"></i><div class="glare"></div></div></div>
+    <div class="mb-hinge"></div><div class="mb-base"><i></i></div><div class="mb-feet"><i></i><i></i></div><i class="floor mb-floor"></i>
+  </div>`
+        : `<div class="dev macbook unit">
     <div class="mb-lid"><div class="mb-bezel"><div class="screen mb-screen">
       ${macMenu()}${safariMac()}<div class="viewport"></div>
       <div class="mb-notch"><i></i></div>
@@ -1074,9 +1136,10 @@ const currentSrc = () => srcOf(focused),
                 ? Math.round(750 * modelZoom(e))
                 : model("iphone").vp;
   },
-  DESK = {
-    macbook: {
+  DESK_MB = {
+    pro: {
       screen: 1512,
+      sh: 982,
       w: 1842,
       view: 1136,
       full: 1136,
@@ -1088,8 +1151,30 @@ const currentSrc = () => srcOf(focused),
         [1147, "Texto m\xE1ximo"],
       ],
     },
+    // Neo: 2408 × 1506 pixels; as opções do Ajustes > Telas dele
+    neo: {
+      screen: 1204,
+      sh: 753,
+      w: 1496,
+      view: 911,
+      full: 911,
+      def: 1408,
+      res: [
+        [1637, "Mais espa\xE7o"],
+        [1408, "Padr\xE3o"],
+        [1204, "N\xEDtida"],
+        [1024, "Texto maior"],
+      ],
+    },
+  },
+  DESK = {
+    // o MacBook depende do modelo (Pro 14 ou Neo)
+    get macbook() {
+      return DESK_MB[modelId("macbook")] || DESK_MB.pro;
+    },
     mac: {
       screen: 2560,
+      sh: 1440,
       w: 2682,
       view: 1632,
       full: 2068,
@@ -1104,6 +1189,7 @@ const currentSrc = () => srcOf(focused),
     },
     imac: {
       screen: 2240,
+      sh: 1260,
       w: 2352,
       view: 1740,
       full: 1980,
@@ -1115,9 +1201,11 @@ const currentSrc = () => srcOf(focused),
       ],
     },
   },
+  resKey = (e) =>
+    e === "macbook" && modelId(e) !== "pro" ? e + "-" + modelId(e) : e,
   deskRes = (e = prefs.device) => {
     const t = DESK[e],
-      a = prefs.res?.[e] ?? t.def;
+      a = prefs.res?.[resKey(e)] ?? t.def;
     return t.res.find((n) => n[0] === a) || t.res.find((n) => n[0] === t.def);
   },
   VPW = () => (DESK[prefs.device] ? DESK[prefs.device].screen : VP()),
@@ -1600,33 +1688,178 @@ function foldEnd(e, ...t) {
    - metade direita: o aparelho aberto de verdade, recortado ao meio.
    As duas faces somem de costas (backface-visibility) e escurecem pelo
    seno do ângulo. Tudo é transform 3D, na GPU. */
-const FOLD3D_MS = 1000;
-function duoClone(e, t, a, n) {
-  const o = document.createElement("div");
-  o.innerHTML = TEMPLATES.duo(!0, !0);
-  const s = o.firstElementChild;
-  s.className = e.className;
-  ["unit", "old-dev", "fold-in"].forEach((c) => s.classList.remove(c));
-  s.classList.add("fold3d-ghost");
+const FOLD3D_MS = 1000,
+  FOLD_STEPS = 60,
+  DUO_THICK = 26;
+/* ===== Duo, refeito em 26/11/2026 =====
+   1) As cópias do site que a dobra usa ficam PRONTAS antes do clique:
+      com o Duo parado, montamos escondidos os aparelhos do outro estado
+      (fantasmas), com o site carregado. O clique começa a mexer no mesmo
+      quadro; antes, esperava até 2,4 s os sites carregarem.
+   2) O aparelho de verdade do novo estado é montado invisível e carrega
+      POR BAIXO durante a dobra; no fim ele toma o lugar do fantasma, que
+      está na mesma pose, sem salto.
+   3) A tampa tem espessura: a borda de metal é uma face em 3D
+      (preserve-3d) que aparece de lado no meio do giro. Luz e sombra
+      seguem o ângulo. Tudo é transform e opacity, na GPU. */
+let duoWarm = null,
+  duoWarmT = 0;
+function ghostClass(e, t) {
+  const a = e.className
+    .split(/\s+/)
+    .filter(
+      (n) =>
+        n &&
+        !["unit", "old-dev", "fold-in", "open", "land", "fold3d-ghost"].includes(
+          n,
+        ),
+    );
+  return (t && a.push("open", "land"), a.push("fold3d-ghost"), a.join(" "));
+}
+function duoGhost3d(e, t, a) {
+  const n = document.createElement("div");
+  n.innerHTML = TEMPLATES.duo(t, t);
+  const o = n.firstElementChild;
+  o.className = ghostClass(e, t);
   for (const c of e.style)
-    c.startsWith("--") && s.style.setProperty(c, e.style.getPropertyValue(c));
-  s.querySelectorAll(".dz-find").forEach((c) => c.remove());
-  const i = [...e.querySelectorAll("[data-clock]")];
-  s.querySelectorAll("[data-clock]").forEach(
-    (c, l) => i[l] && (c.textContent = i[l].textContent),
-  );
-  const r = [...e.querySelectorAll(".addr")];
-  s.querySelectorAll(".addr").forEach((c, l) => r[l] && (c.value = r[l].value));
-  const f = document.createElement("iframe");
+    c.startsWith("--") && o.style.setProperty(c, e.style.getPropertyValue(c));
+  (o.querySelectorAll(".dz-find").forEach((c) => c.remove()),
+    (o.style.cssText +=
+      ";position:absolute;left:0;top:0;visibility:hidden;contain:layout"));
+  const s = document.createElement("iframe");
+  ((s.tabIndex = -1),
+    s.setAttribute("aria-hidden", "true"),
+    (s.style.colorScheme = prefs.dark ? "dark" : "light"),
+    $(".viewport", o)?.append(s),
+    deviceBox.append(o));
+  const i = { el: o, frame: s, open: t, ready: null };
   return (
-    (f.style.cssText = t),
-    (f.style.opacity = ""),
-    (f.tabIndex = -1),
-    f.setAttribute("aria-hidden", "true"),
-    n ? (f.srcdoc = n) : (f.src = a),
-    $(".viewport", s)?.append(f),
-    { el: s, frame: f }
+    (i.ready = new Promise((c) =>
+      s.addEventListener(
+        "load",
+        () => {
+          try {
+            const l = s.contentDocument,
+              f = l.createElement("style");
+            ((f.textContent =
+              "html,html *{scrollbar-width:none!important}*::-webkit-scrollbar{width:0!important;height:0!important}"),
+              (l.head || l.documentElement).append(f));
+          } catch {}
+          (applyScheme(i), c());
+        },
+        { once: !0 },
+      ),
+    )),
+    setFrameUrl(s, a),
+    sizeGhost(i),
+    i
   );
+}
+// o mesmo cálculo do sizeFrame, para o estado do fantasma
+/* mapTo sem medir de novo a cada quadro-chave: a caixa do elemento (sem
+   transform) é lida uma vez; o resto é conta. Medir 180 vezes travava o
+   primeiro quadro da dobra. */
+function mapper(e) {
+  const t = e.style.transform;
+  e.style.transform = "none";
+  const a = e.getBoundingClientRect(),
+    n = e.offsetWidth,
+    o = e.offsetHeight;
+  return (
+    (e.style.transform = t),
+    (s) => {
+      const i = zoomNow,
+        r = s.width / (n * i),
+        c = s.height / (o * i);
+      return `translate(${(s.left - a.left) / i}px,${(s.top - a.top) / i}px) scale(${r},${c})`;
+    }
+  );
+}
+function sizeGhost(e) {
+  const t = $(".viewport", e.el),
+    a = e.open ? 818 : 380,
+    n = t.offsetWidth || 1;
+  Object.assign(e.frame.style, {
+    position: "absolute",
+    inset: "auto",
+    left: "0",
+    top: "0",
+    border: "0",
+    width: a + "px",
+    height: Math.round(t.offsetHeight * (a / n)) + "px",
+    zoom: String(1 / zoomNow),
+    transform: `scale(${zoomNow})`,
+    transformOrigin: "0 0",
+  });
+}
+function syncGhost(e, t) {
+  for (const a of [...e.querySelectorAll("[data-clock]")].slice(0, 1)) {
+    const n = t.querySelector("[data-clock]");
+    n && (n.textContent = a.textContent);
+  }
+  for (const a of e.style)
+    a.startsWith("--") && t.style.setProperty(a, e.style.getPropertyValue(a));
+  const n = [...e.querySelectorAll(".addr")];
+  t.querySelectorAll(".addr").forEach((o, s) => n[s] && (o.value = n[s].value));
+  for (const o of ["os-dark", "no-glare", "no-chrome"])
+    t.classList.toggle(o, e.classList.contains(o));
+}
+function dropDuoWarm() {
+  (clearTimeout(duoWarmT),
+    duoWarm && (duoWarm.ghosts.forEach((e) => e.el.remove()), (duoWarm = null)));
+}
+// abrir: precisa de dois abertos; fechar (deitado): de um fechado e um aberto
+function makeDuoWarm(e, t) {
+  const a = devEl,
+    n = e ? [!0, !0] : [!1, !0],
+    o = n.map((s) => duoGhost3d(a, s, t));
+  return {
+    opening: e,
+    src: t,
+    ghosts: o,
+    ready: Promise.all(o.map((s) => s.ready)),
+  };
+}
+function warmDuoSoon() {
+  (clearTimeout(duoWarmT),
+    (duoWarmT = setTimeout(() => {
+      const e = () => {
+        if (
+          prefs.device !== "duo" ||
+          !devEl ||
+          compareOn ||
+          REDUCE.matches ||
+          morphing ||
+          document.body.classList.contains("present")
+        )
+          return;
+        const t = !prefs.duoOpen;
+        if (!t && !prefs.duoLand) return;
+        const a = srcOf(units[0]);
+        if (!a || a === "about:blank") return;
+        (duoWarm && duoWarm.src === a && duoWarm.opening === t) ||
+          (dropDuoWarm(), (duoWarm = makeDuoWarm(t, a)));
+      };
+      window.requestIdleCallback
+        ? requestIdleCallback(e, { timeout: 1500 })
+        : e();
+    }, 700)));
+}
+function scrollRatio(e) {
+  try {
+    const t = e.contentWindow,
+      a = t.document.documentElement.scrollHeight - t.innerHeight;
+    return a > 0 ? t.scrollY / a : 0;
+  } catch {
+    return 0;
+  }
+}
+function scrollToRatio(e, t) {
+  try {
+    const a = e.contentWindow,
+      n = a.document.documentElement.scrollHeight - a.innerHeight;
+    a.scrollTo(0, Math.round(n * t));
+  } catch {}
 }
 const easeFold = (e) =>
   e < 0.5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2;
@@ -1638,133 +1871,186 @@ function shade3d(e) {
   const t = document.createElement("i");
   return ((t.className = "fold3d-shade"), e.append(t), t);
 }
+// brilho que corre pela face conforme o ângulo
+function sheen3d(e) {
+  const t = document.createElement("i");
+  t.className = "fold3d-sheen";
+  const a = document.createElement("b");
+  return (t.append(a), e.append(t), a);
+}
+/* borda de metal da tampa (a face da ponta solta), em 3D de verdade.
+   É um irmão da tampa, no mesmo lugar dela, com a mesma transformação e
+   mais "vá até a ponta e gire 90°": filho não dá, porque o .dev isola
+   (isolation) e o preserve-3d achataria a borda. */
+function edge3d(e) {
+  const t = document.createElement("i");
+  return (
+    (t.className = "fold3d-edge"),
+    Object.assign(t.style, {
+      left: e.offsetLeft + "px",
+      top: e.offsetTop + "px",
+      width: DUO_THICK + "px",
+      height: e.offsetHeight + "px",
+    }),
+    [...e.style].forEach(
+      (a) => a.startsWith("--") && t.style.setProperty(a, e.style.getPropertyValue(a)),
+    ),
+    e.after(t),
+    t
+  );
+}
 async function fold3d(e, t) {
   const a = devEl,
     n = a.getBoundingClientRect(),
     o = units[0],
     s = srcOf(o),
-    i = o.frame.style.cssText,
-    r = direct ? o.frame.srcdoc : "";
-  let c = 0;
-  try {
-    c = o.frame.contentWindow.scrollY;
-  } catch {}
+    i = scrollRatio(o.frame);
+  // 1) fantasmas prontos (ou feitos agora, se o site mudou)
+  let r = duoWarm && duoWarm.src === s && duoWarm.opening === e ? duoWarm : null;
+  ((duoWarm = null),
+    clearTimeout(duoWarmT),
+    r || (document.querySelectorAll("#device .fold3d-ghost").forEach((y) => y.remove()), (r = makeDuoWarm(e, s))),
+    await Promise.race([r.ready, wait(900)]));
+  // 2) o aparelho de verdade do novo estado, invisível, carregando por baixo
   (e && (prefs.duoLand = !0),
     (nextEntry = "none"),
     t.apply(),
     savePrefs(),
     buildDevice({ defer: !0, keepOld: !0 }));
-  const l = devEl;
-  // o aparelho antigo fica parado onde estava enquanto o site novo carrega
-  ((a.style.transformOrigin = "0 0"),
+  const c = devEl;
+  ((c.style.opacity = "0"),
+    (c.style.pointerEvents = "none"),
+    (a.style.transformOrigin = "0 0"),
     (a.style.transform = mapTo(a, whole(a), n)));
-  ((l.style.opacity = "0"),
-    await Promise.race([loadFrames(), wait(1200)]),
-    revealNow());
-  const f = e ? l : a,
-    m = e ? a : l;
-  let p = c;
-  if (e)
-    try {
-      p = units[0].frame.contentWindow.scrollY;
-    } catch {}
-  const u = duoClone(
-    f,
-    e ? units[0].frame.style.cssText : i,
-    e ? srcOf(units[0]) : s,
-    e ? (direct ? units[0].frame.srcdoc : "") : r,
-  );
-  ((u.el.style.cssText += ";position:absolute;left:0;top:0;visibility:hidden"),
-    deviceBox.append(u.el));
-  (await Promise.race([
-    new Promise((y) => u.frame.addEventListener("load", y, { once: !0 })),
-    wait(1200),
-  ]),
-    (u.frame.style.opacity = ""));
-  try {
-    u.frame.contentWindow.scrollTo(0, p);
-  } catch {}
-  await nextFrames(1);
-  // retângulos na tela: o aberto vai de "metade direita = fechado" até o lugar dele (abrir), ou o contrário (fechar)
-  for (const y of [f, m, u.el])
+  for (const y of r.ghosts)
+    (syncGhost(a, y.el),
+      sizeGhost(y),
+      scrollToRatio(y.frame, i));
+  const [f, m] = r.ghosts,
+    // abrir: tampa = o fechado vivo; metade direita = fantasma aberto
+    // fechar: tampa = fantasma fechado; metade direita = o aberto vivo
+    p = e ? f.el : a,
+    u = m.el,
+    g = e ? a : f.el;
+  for (const y of [p, u, g])
     ((y.style.transform = "none"), (y.style.transformOrigin = "0 0"));
-  const g = e ? m.getBoundingClientRect() : n,
-    h = e ? l.getBoundingClientRect() : n,
-    b = e ? n : l.getBoundingClientRect(),
-    v = (y, x) => {
+  const h = c.getBoundingClientRect(),
+    b = e ? h : n,
+    v = e ? n : h,
+    d = (y, x) => {
       const k = (2 * y.width) / x.width,
         w = x.width * k,
         z = x.height * k;
       return Rc(y.left - w / 2, y.top + (y.height - z) / 2, w, z);
     },
-    d = e ? v(n, h) : n,
-    S = e ? h : v(b, n),
-    A = b.width / b.height,
-    C = [],
+    S = e ? d(n, b) : n,
+    A = e ? b : d(v, n),
+    C = v.width / v.height,
     D = [],
     T = [],
     L = [],
     M = [],
-    N = 24;
-  for (let y = 0; y <= N; y++) {
-    const x = y / N,
+    N = [],
+    I = [],
+    j = [],
+    U = [],
+    Q = [],
+    J = g.offsetWidth,
+    mp = mapper(p),
+    mu = mapper(u),
+    mg = mapper(g),
+    W = FOLD_STEPS;
+  for (let y = 0; y <= W; y++) {
+    const x = y / W,
       k = easeFold(x),
-      w = lerpR(d, S, k),
+      w = lerpR(S, A, k),
       z = Rc(w.left + w.width / 2, 0, w.width / 2, 0);
-    ((z.height = z.width / A), (z.top = w.top + (w.height - z.height) / 2));
+    ((z.height = z.width / C), (z.top = w.top + (w.height - z.height) / 2));
     const R = e ? -180 * k : -180 * (1 - k),
       P = 3 * w.width,
-      E = w.width / f.offsetWidth,
-      O = z.width / m.offsetWidth;
-    (C.push({ offset: x, transform: mapTo(f, whole(f), w) }),
-      D.push({
-        offset: x,
-        transform:
-          mapTo(u.el, whole(u.el), w) +
-          hinge3d(u.el, u.el.offsetWidth / 2, R + 180, P / E),
-      }),
+      E = w.width / p.offsetWidth,
+      O = z.width / g.offsetWidth,
+      B = Math.abs(Math.sin((R * Math.PI) / 180)),
+      H = -R / 180;
+    (D.push({ offset: x, transform: mp(w) }),
       T.push({
         offset: x,
-        transform: mapTo(m, whole(m), z) + hinge3d(m, 0, R, P / O),
+        transform:
+          mu(w) + hinge3d(u, u.offsetWidth / 2, R + 180, P / E),
       }),
       L.push({
         offset: x,
-        opacity: 0.35 * Math.abs(Math.sin((R * Math.PI) / 180)),
+        transform: mg(z) + hinge3d(g, 0, R, P / O),
       }),
-      M.push({
+      Q.push({
         offset: x,
-        opacity: 0.35 * Math.abs(Math.sin((R * Math.PI) / 180)),
-      }));
+        transform: L[L.length - 1].transform + ` translate(${J}px,0) rotateY(90deg)`,
+      }),
+      // a face escurece de lado; a de dentro um pouco menos (vira para a luz)
+      M.push({ offset: x, opacity: 0.42 * B }),
+      N.push({ offset: x, opacity: 0.3 * B }),
+      // brilho: corre da dobradiça para a ponta enquanto a tampa sobe
+      I.push({
+        offset: x,
+        opacity: 0.9 * B,
+        transform: `translateX(${(-60 + 120 * H).toFixed(2)}%)`,
+      }),
+      j.push({
+        offset: x,
+        opacity: 0.7 * B,
+        transform: `translateX(${(60 - 120 * H).toFixed(2)}%)`,
+      }),
+      // sombra que a tampa joga na metade de baixo, maior em pé
+      U.push({ offset: x, opacity: 0.55 * Math.sin(Math.PI * H) }));
   }
-  const I = shade3d(m),
-    j = shade3d(u.el);
-  ((f.style.transform = C[0].transform),
-    (u.el.style.transform = D[0].transform),
-    (m.style.transform = T[0].transform),
-    (f.style.clipPath = "inset(-80px -80px -80px 50%)"),
-    (u.el.style.clipPath = "inset(-80px 50% -80px -80px)"),
-    (m.style.backfaceVisibility = u.el.style.backfaceVisibility = "hidden"),
-    (f.style.zIndex = 1),
-    (u.el.style.zIndex = 9),
-    (m.style.zIndex = 10),
-    (I.style.opacity = L[0].opacity),
-    (j.style.opacity = M[0].opacity),
-    (u.el.style.visibility = ""),
-    (l.style.opacity = ""));
-  const U = { duration: FOLD3D_MS, easing: "linear", fill: "forwards" },
-    W = [
-      f.animate(C, U),
-      u.el.animate(D, U),
-      m.animate(T, U),
-      I.animate(L, U),
-      j.animate(M, U),
+  const V = shade3d(g),
+    q = shade3d(u),
+    F = sheen3d(g),
+    G = sheen3d(u),
+    K = edge3d(g),
+    Y = document.createElement("i");
+  K.style.transform = Q[0].transform;
+  ((Y.className = "fold3d-cast"), p.append(Y));
+  ((p.style.transform = D[0].transform),
+    (u.style.transform = T[0].transform),
+    (g.style.transform = L[0].transform),
+    (p.style.clipPath = "inset(-80px -80px -80px 50%)"),
+    (u.style.clipPath = "inset(-80px 50% -80px -80px)"),
+    (g.style.backfaceVisibility = u.style.backfaceVisibility = "hidden"),
+    (p.style.zIndex = 1),
+    (u.style.zIndex = 9),
+    (g.style.zIndex = 10),
+    (V.style.opacity = q.style.opacity = "0"));
+  // na pose inicial a tela fica igual (a tampa cobre tudo); esses dois
+  // quadros servem para o navegador pintar os fantasmas antes de mexer
+  for (const y of r.ghosts) y.el.style.visibility = "";
+  await nextFrames(2);
+  const Z = { duration: FOLD3D_MS, easing: "linear", fill: "forwards" },
+    X = [
+      p.animate(D, Z),
+      u.animate(T, Z),
+      g.animate(L, Z),
+      V.animate(M, Z),
+      q.animate(N, Z),
+      F.animate(I, Z),
+      G.animate(j, Z),
+      Y.animate(U, Z),
+      K.animate(Q, Z),
     ];
-  (await Promise.all(W.map((y) => done(ensureEnds(y, FOLD3D_MS)))),
+  (await Promise.all(X.map((y) => done(ensureEnds(y, FOLD3D_MS)))),
+    // 3) o de verdade carrega agora, com o fantasma segurando a pose final
+    // (carregar durante a dobra roubava quadros), e toma o lugar dele
+    await Promise.race([loadFrames(), wait(2600)]),
+    units.forEach((y) => scrollToRatio(y.frame, i)),
+    revealNow(),
+    await nextFrames(1),
+    (c.style.opacity = ""),
+    (c.style.pointerEvents = ""),
+    await nextFrames(1),
     a.remove(),
-    u.el.remove(),
-    I.remove(),
-    j.remove(),
-    l.getAnimations().forEach((y) => y.cancel()));
+    K.remove(),
+    r.ghosts.forEach((y) => y.el.remove()),
+    c.getAnimations().forEach((y) => y.cancel()));
   for (const y of [
     "transform",
     "transformOrigin",
@@ -1773,8 +2059,8 @@ async function fold3d(e, t) {
     "zIndex",
     "opacity",
   ])
-    l.style[y] = "";
-  fit();
+    c.style[y] = "";
+  (fit(), warmDuoSoon());
 }
 async function unfoldDuo(e) {
   const t = devEl,
@@ -2164,6 +2450,8 @@ function barFlip(e, dur = 380, ease = "cubic-bezier(.3,0,.2,1)") {
     }
 }
 function buildDevice({ defer: e = !1, keepOld: t = !1 } = {}) {
+  // fantasmas da dobra do Duo valem só para o aparelho que os fez
+  dropDuoWarm();
   const a = barSnap(),
     n = units.map((u) => {
       let g = null;
@@ -2201,7 +2489,7 @@ function buildDevice({ defer: e = !1, keepOld: t = !1 } = {}) {
           )),
     o === "ipad" && devEl.classList.toggle("land", !!prefs.ipadLand));
   const r = finishesOf(o),
-    c = o === "android" ? "android-" + modelId(o) : o,
+    c = finishKey(o),
     l = Object.keys(r),
     f = r[prefs.finish[c]] ? prefs.finish[c] : l[0];
   ((prefs.finish[c] = f),
@@ -2231,7 +2519,8 @@ function buildDevice({ defer: e = !1, keepOld: t = !1 } = {}) {
         (b.frame.title = "Site no " + devName(o)),
         (b.frame.style.opacity = "0"),
         b.frame.addEventListener("load", () => {
-          (revealFrame(b.frame),
+          (prefs.device === "duo" && warmDuoSoon(),
+            revealFrame(b.frame),
             onFrameLoad(b),
             hookLoupe(b),
             (siteIssues = []),
@@ -4496,7 +4785,7 @@ async function exportPNG(e = 2) {
     ((exporting = !1), (t.disabled = !1));
   }
 }
-const MM_WIDE = { macbook: 312.6, ipad: 134.8, imac: 547, mac: 623 },
+const MM_WIDE = { ipad: 134.8, imac: 547, mac: 623 },
   COMBO_DEVS = ["mac", "macbook", "ipad", "iphone", "android", "duo"],
   comboDevs = () => {
     const e = (prefs.combo || ["macbook", "ipad", "iphone"]).filter((t) =>
@@ -4505,7 +4794,7 @@ const MM_WIDE = { macbook: 312.6, ipad: 134.8, imac: 547, mac: 623 },
     return e.length >= 2 ? e : ["macbook", "ipad", "iphone"];
   },
   physMM = (e) =>
-    e === "iphone" || e === "android"
+    e === "iphone" || e === "android" || e === "macbook"
       ? model(e).mm
       : e === "duo"
         ? (devSize(!0)[0] * 80) / 502
@@ -5227,13 +5516,35 @@ function syncSaveLabel() {
   ($("#sideKeys").onclick = () => toggleKeys()),
   renderSideExport(),
   LG.track($("#deviceSeg"), "button"));
+/* Apresentar (014): o palco não pisca mais. Uma cópia do fundo antigo fica
+   por cima do novo e some em 300 ms; o aparelho vai para o tamanho novo
+   deslizando (flipHolder). */
+function sceneFade() {
+  if (REDUCE.matches) return;
+  const e = getComputedStyle(stage),
+    t = document.createElement("div");
+  ((t.className = "scene-fade"),
+    (t.style.backgroundColor = e.backgroundColor),
+    (t.style.backgroundImage = e.backgroundImage),
+    stage.prepend(t),
+    t
+      .animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 300,
+        easing: EASE_OUT,
+        fill: "forwards",
+      })
+      .finished.then(
+        () => t.remove(),
+        () => t.remove(),
+      ));
+}
 function present(e, t = !0) {
-  (REDUCE.matches ||
-    stage.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 360,
-      easing: EASE_OUT,
-    }),
-    document.body.classList.toggle("present", e));
+  (sceneFade(),
+    flipHolder(
+      () => (document.body.classList.toggle("present", e), fit()),
+      300,
+      EASE_OUT,
+    ));
   const a = prefs.expBg === "image" && !bgUrl ? "light" : prefs.expBg;
   ((document.body.dataset.scene = e ? (a && a !== "none" ? a : "light") : ""),
     document.body.style.setProperty("--scene", prefs.expColor || "#E3362E"),
@@ -5268,7 +5579,7 @@ function poke() {
 function setRes(e) {
   const t = prefs.device;
   DESK[t] &&
-    ((prefs.res = { ...(prefs.res || {}), [t]: e }),
+    ((prefs.res = { ...(prefs.res || {}), [resKey(t)]: e }),
     savePrefs(),
     flipHolder(() => buildDevice(), 300));
 }
@@ -5281,10 +5592,7 @@ function setRes(e) {
     return;
   }
   const n = deskRes(a)[0],
-    s =
-      a === "macbook"
-        ? (r) => Math.round((r * 982) / 1512)
-        : (r) => Math.round((r * 9) / 16);
+    s = (r) => Math.round((r * DESK[a].sh) / DESK[a].screen);
   ((t.innerHTML =
     `<div class="em-t">Resolu\xE7\xE3o da tela \xB7 ${devName(a)}</div>` +
     DESK[a].res
@@ -5575,10 +5883,30 @@ let compareOn = !1,
   cmp = null;
 function setCompare(e) {
   if (((compareOn = e), $("#compareBtn").classList.toggle("on", e), !e)) {
-    (cmp?.root.remove(), (cmp = null), (holder.hidden = !1), fit());
+    const y = cmp?.root;
+    ((cmp = null), (holder.hidden = !1), fit());
+    if (y && !REDUCE.matches) {
+      ((y.style.position = "absolute"),
+        (y.style.pointerEvents = "none"),
+        y
+          .animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 180,
+            easing: EASE_OUT,
+          })
+          .finished.then(
+            () => y.remove(),
+            () => y.remove(),
+          ),
+        holder.animate(
+          [
+            { opacity: 0, transform: "scale(.98)" },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 260, easing: EASE_OUT },
+        ));
+    } else y?.remove();
     return;
   }
-  holder.hidden = !0;
   const t = document.createElement("div");
   t.className = "compare";
   const a = ["iphone", "macbook"],
@@ -5588,7 +5916,11 @@ function setCompare(e) {
     '<div class="cmp-in">' +
     a
       .map((l) =>
-        (l === "iphone" ? TEMPLATES.iphone("pro", !1) : TEMPLATES[l]()).replace(
+        // comparar usa sempre o Pro 14 (as medidas do fitCompare são dele)
+        (l === "iphone"
+          ? TEMPLATES.iphone("pro", !1)
+          : TEMPLATES.macbook("pro")
+        ).replace(
           'unit"',
           'cmp-dev"',
         ),
@@ -5662,7 +5994,62 @@ function setCompare(e) {
     }),
   ),
     (cmp = { root: t, inner: s, els: i, frames: r }),
-    fitCompare());
+    compareIn(t, r));
+}
+/* 014: os dois aparelhos são montados escondidos, por cima do atual, e os
+   sites carregam; só então o atual sai e os dois entram (260 ms). Antes o
+   palco trocava na hora e travava montando. */
+async function compareIn(e, t) {
+  if (REDUCE.matches) {
+    ((holder.hidden = !0), fitCompare());
+    return;
+  }
+  // o aparelho atual sai do fluxo no mesmo lugar; os dois novos se centram
+  const a = holder.getBoundingClientRect(),
+    n = stage.getBoundingClientRect(),
+    o = () =>
+      Object.assign(holder.style, {
+        position: "",
+        left: "",
+        top: "",
+        margin: "",
+        opacity: "",
+      });
+  (Object.assign(holder.style, {
+    position: "absolute",
+    left: a.left - n.left + stage.scrollLeft + "px",
+    top: a.top - n.top + stage.scrollTop + "px",
+    margin: "0",
+  }),
+    (e.style.opacity = "0"),
+    fitCompare(),
+    await Promise.race([
+      Promise.all(
+        t.map(
+          (i) => new Promise((r) => i.addEventListener("load", r, { once: !0 })),
+        ),
+      ),
+      wait(1200),
+    ]),
+    await nextFrames(1));
+  if (cmp?.root !== e) return o();
+  const s = holder.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 180,
+    easing: EASE_OUT,
+    fill: "forwards",
+  });
+  ((e.style.opacity = ""),
+    e.animate(
+      [
+        { opacity: 0, transform: "scale(.98)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 260, easing: EASE_OUT },
+    ),
+    await done(s),
+    s.cancel(),
+    o(),
+    cmp?.root === e && ((holder.hidden = !0), fitCompare()));
 }
 function fitCompare() {
   if (!cmp) return;
@@ -5700,7 +6087,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.3.9",
+const APP_VERSION = "2.4.0",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},

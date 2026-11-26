@@ -33,7 +33,7 @@ async function test(name, fn) {
   catch (e) { results.push([false, name, Date.now() - t0, e.message]); console.log(`  ✗ ${name}\n      ${e.message.split('\n')[0]}`); }
 }
 const ok = (c, msg) => { if (!c) throw new Error(msg); };
-const leftovers = p => p.evaluate(() => ({ off: document.querySelectorAll('#device .scr-off').length, rig: document.querySelectorAll('.fold-rig').length, ghost: document.querySelectorAll('.switch-ghost').length, moving: document.body.classList.contains('moving') }));
+const leftovers = p => p.evaluate(() => ({ off: document.querySelectorAll('#device .scr-off').length, rig: document.querySelectorAll('.fold-rig').length, ghost: document.querySelectorAll('.switch-ghost, .fold3d-edge, .fold3d-cast, #device .old-dev').length + [...document.querySelectorAll('.fold3d-ghost')].filter(g => getComputedStyle(g).visibility !== 'hidden').length, moving: document.body.classList.contains('moving') }));
 // as animações terminam em até ~2 s; numa máquina lenta, espera até 6 s
 const noLeftovers = async p => {
   let l; for (let i = 0; i < 30; i++) { l = await leftovers(p); if (!l.off && !l.rig && !l.ghost && !l.moving) return; await p.waitForTimeout(200); }
@@ -73,6 +73,18 @@ await test('modelos: Pro Max e Galaxy', async () => {
   await p.click('#modelBtn'); await p.waitForTimeout(1500);
   const b = await p.evaluate(() => [modelId(), document.querySelector('.dev iframe').contentWindow.innerWidth]);
   ok(a !== b[0] && (b[1] === 360 || b[1] === 412), 'troca de modelo Android: ' + JSON.stringify([a, b]));
+  await noLeftovers(p);
+});
+await test('MacBook Neo: modelo, tela de 1408 e as quatro cores', async () => {
+  await p.click('#deviceSeg [data-device="macbook"]'); await p.waitForTimeout(1500);
+  await p.click('#modelBtn'); await p.waitForTimeout(1800);
+  const r = await p.evaluate(() => [modelId(), devEl.classList.contains('neo'), document.querySelector('.dev iframe').contentWindow.innerWidth, document.querySelectorAll('#swatches button').length, !!document.querySelector('.dev .mb-notch')]);
+  ok(r[0] === 'neo' && r[1] && r[2] === 1408 && r[3] === 4 && !r[4], 'Neo: ' + JSON.stringify(r));
+  await p.evaluate(() => setRes(1204)); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => document.querySelector('.dev iframe').contentWindow.innerWidth) === 1204, 'Neo a 1204');
+  await p.click('#modelBtn'); await p.waitForTimeout(1800);
+  const q = await p.evaluate(() => [modelId(), document.querySelector('.dev iframe').contentWindow.innerWidth]);
+  ok(q[0] === 'pro' && q[1] === 1512, 'volta ao Pro 14: ' + JSON.stringify(q));
   await noLeftovers(p);
 });
 await test('girar o iPhone mantém a página e a rolagem', async () => {
