@@ -1870,23 +1870,43 @@ function hinge3d(e, t, a, n) {
   const o = e.offsetHeight;
   return ` translate(${t}px,${o / 2}px) perspective(${n}px) rotateY(${a}deg) translate(${-t}px,${-o / 2}px)`;
 }
+/* 2.5.1: sombra e brilho no contorno do corpo (.dz-band), não na caixa do
+   .dev, que tem canto reto: escurecida, a caixa aparecia como uma barra de
+   canto quadrado atrás do canto arredondado da tampa. */
+function onBody(e, t) {
+  const a = e.querySelector(":scope > .dz-band");
+  return (
+    a &&
+      Object.assign(t.style, {
+        inset: "auto",
+        left: a.offsetLeft + "px",
+        top: a.offsetTop + "px",
+        width: a.offsetWidth + "px",
+        height: a.offsetHeight + "px",
+        borderRadius: getComputedStyle(a).borderRadius,
+      }),
+    t
+  );
+}
 function shade3d(e) {
   const t = document.createElement("i");
-  return ((t.className = "fold3d-shade"), e.append(t), t);
+  return ((t.className = "fold3d-shade"), onBody(e, t), e.append(t), t);
 }
 // brilho que corre pela face conforme o ângulo
 function sheen3d(e) {
   const t = document.createElement("i");
   t.className = "fold3d-sheen";
   const a = document.createElement("b");
-  return (t.append(a), e.append(t), a);
+  return (t.append(a), onBody(e, t), e.append(t), a);
 }
 /* borda de metal da tampa (a face da ponta solta), em 3D de verdade.
    É um irmão da tampa, no mesmo lugar dela, com a mesma transformação e
    mais "vá até a ponta e gire 90°": filho não dá, porque o .dev isola
    (isolation) e o preserve-3d achataria a borda. */
 function edge3d(e) {
-  const t = document.createElement("i");
+  const t = document.createElement("i"),
+    b = e.querySelector(":scope > .dz-band"),
+    r = b ? parseFloat(getComputedStyle(b).borderTopRightRadius) || 0 : 0;
   return (
     (t.className = "fold3d-edge"),
     Object.assign(t.style, {
@@ -1894,6 +1914,12 @@ function edge3d(e) {
       top: e.offsetTop + "px",
       width: DUO_THICK + "px",
       height: e.offsetHeight + "px",
+      // só o trecho reto do lado: as curvas dos cantos são da própria tampa
+      // (recortar, e não mudar o top, mantém a origem igual à da tampa)
+      clipPath: b
+        ? `inset(${b.offsetTop + r}px 0 ${e.offsetHeight - b.offsetTop - b.offsetHeight + r}px 0 round 6px)`
+        : "",
+      opacity: 0,
     }),
     [...e.style].forEach(
       (a) => a.startsWith("--") && t.style.setProperty(a, e.style.getPropertyValue(a)),
@@ -1901,6 +1927,25 @@ function edge3d(e) {
     e.after(t),
     t
   );
+}
+/* O de verdade entra com as cores do fantasma e só então recalcula as dele
+   pelo site já carregado; se mudarem, a transição do CSS (0,3 s) faz a
+   passagem. Ele nascia com a coluna branca (cor calculada antes de o site
+   pintar) e piscava branco por um quadro no fim da dobra. */
+function inheritTint(e, t) {
+  const a = $(".dz-col", e),
+    n = $(".dz-col", t);
+  // a cópia é instantânea: com a transição, ela animava do branco velho
+  n && (n.style.transition = "none");
+  for (const o of ["--col", "--colfg", "--bot", "--home"]) {
+    const s = e.style.getPropertyValue(o);
+    s && t.style.setProperty(o, s);
+  }
+  (a && n && n.classList.toggle("dark", a.classList.contains("dark")),
+    n && (getComputedStyle(n).backgroundColor, (n.style.transition = "")),
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => applyBottom(units.find((o) => o.el === t))),
+    ));
 }
 async function fold3d(e, t) {
   const a = devEl,
@@ -1975,7 +2020,15 @@ async function fold3d(e, t) {
       O = z.width / g.offsetWidth,
       B = Math.abs(Math.sin((R * Math.PI) / 180)),
       H = -R / 180;
-    (D.push({ offset: x, transform: mp(w) }),
+    (D.push({
+      offset: x,
+      transform: mp(w),
+      // 2.5.1: a metade de baixo não bate pixel a pixel com a tampa fechada
+      // (sobravam cantos retos e faixas escuras em volta dela, que sumiam de
+      // uma vez na troca pelo aparelho de verdade). Com a tampa quase deitada
+      // ela some (fechar) ou aparece (abrir) aos poucos, escondida por baixo.
+      opacity: Math.min(1, (e ? x : 1 - x) / 0.14).toFixed(3),
+    }),
       T.push({
         offset: x,
         transform:
@@ -1988,6 +2041,8 @@ async function fold3d(e, t) {
       Q.push({
         offset: x,
         transform: L[L.length - 1].transform + ` translate(${J}px,0) rotateY(90deg)`,
+        // 2.5.1: deitada, a borda não aparece (antes era um filete à direita)
+        opacity: Math.min(1, B * 2.5).toFixed(3),
       }),
       // a face escurece de lado; a de dentro um pouco menos (vira para a luz)
       M.push({ offset: x, opacity: 0.42 * B }),
@@ -2013,8 +2068,9 @@ async function fold3d(e, t) {
     K = edge3d(g),
     Y = document.createElement("i");
   K.style.transform = Q[0].transform;
-  ((Y.className = "fold3d-cast"), p.append(Y));
+  ((Y.className = "fold3d-cast"), onBody(p, Y), p.append(Y));
   ((p.style.transform = D[0].transform),
+    (p.style.opacity = D[0].opacity),
     (u.style.transform = T[0].transform),
     (g.style.transform = L[0].transform),
     (p.style.clipPath = "inset(-80px -80px -80px 50%)"),
@@ -2046,7 +2102,15 @@ async function fold3d(e, t) {
     await Promise.race([loadFrames(), wait(2600)]),
     units.forEach((y) => scrollToRatio(y.frame, i)),
     revealNow(),
+    // 2.5.1: o de verdade herda as cores do fantasma (coluna, barra de baixo);
+    // nascia com a coluna branca e só depois pegava a cor do site: piscava
+    inheritTint(e ? u : g, c),
     await nextFrames(1),
+    // 2.5.1: os fantasmas ficam por cima por um quadro; a sombra deles somava
+    // com a do de verdade (escurecia e clareava: a piscada no fim)
+    [a, ...r.ghosts.map((y) => y.el)].forEach((y) =>
+      y.querySelectorAll(":scope > .dz-shade").forEach((x) => (x.style.visibility = "hidden")),
+    ),
     (c.style.opacity = ""),
     (c.style.pointerEvents = ""),
     await nextFrames(1),
@@ -6289,7 +6353,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.5.0",
+const APP_VERSION = "2.5.1",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},
