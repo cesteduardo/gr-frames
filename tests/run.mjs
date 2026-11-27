@@ -198,6 +198,19 @@ await test('vídeo de 8 s, só o aparelho', async () => {
     ok(/\.(mp4|webm)$/.test(f) && fs.statSync(f).size > 20000, 'vídeo ausente');
   } finally { await vb.close().catch(() => { }); }
 });
+await test('Duo em 3D: abre, dobra e sai sem sobras', async () => {
+  await p.click('#deviceSeg [data-device="duo"]'); await p.waitForTimeout(1800);
+  await p.click('#d3Btn');
+  await p.waitForSelector('.d3.ready', { timeout: 30000 });
+  ok(await p.$('.d3-canvas'), 'sem canvas do 3D');
+  const antes = await p.evaluate(() => d3.open);
+  await p.click('#foldBtn'); await p.waitForTimeout(1500);
+  ok(await p.evaluate(() => d3.open) !== antes, 'o botão não dobrou o 3D');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(2600);
+  ok(!(await p.$('#d3')), 'o 3D não saiu');
+  ok(await p.evaluate(() => !!prefs.duoOpen) !== antes, 'o aparelho não voltou no estado do 3D');
+  await noLeftovers(p);
+});
 await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
 
 await browser.close(); srv.close();

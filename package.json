@@ -1,6 +1,6 @@
 {
   "name": "gr-frames-fonte",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "type": "module",
   "description": "Fonte legível do GR Frames. O build grava app.min.js e style.min.css em ../GRB/frames.",
@@ -13,6 +13,7 @@
   "devDependencies": {
     "esbuild": "^0.25.0",
     "playwright": "1.48.2",
-    "prettier": "^3.0.0"
+    "prettier": "^3.0.0",
+    "three": "^0.187.0"
   }
 }

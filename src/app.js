@@ -81,6 +81,9 @@ const START_HTML = `<!doctype html>
   EASE_OUT = "cubic-bezier(.23,1,.32,1)",
   EASE_IO = "cubic-bezier(.77,0,.175,1)",
   EASE_DRAWER = "cubic-bezier(.32,.72,0,1)",
+  // a mola do CSS (--spring), para animar pelo JS
+  SPRING =
+    "linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.5%, 1.061 22.4%, 1.072 25.7%, 1.059 29.6%, 1.016 38.4%, .997 46%, .997 58%, 1)",
   SITE = new URL(
     "__site__/",
     location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, ""),
@@ -2267,6 +2270,7 @@ function revealFrame(e) {
       }));
 }
 async function switchDevice(e) {
+  if (e !== prefs.device && d3Active()) closeDuo3d(!0);
   if (morphing) {
     // durante uma troca, guarda só o último pedido
     switchQueue = () => switchDevice(e);
@@ -2337,42 +2341,48 @@ async function crossfade(e) {
     ((t.style.transformOrigin = "0 0"),
       (t.style.transform = mapTo(t, whole(t), a)),
       (n.style.opacity = "0"));
-    await Promise.race([loadFrames(), wait(1200)]);
-    // o site novo já entra inteiro: o esmaecimento próprio dele (revealFrame)
-    // somado ao cruzamento deixava a tela meio transparente
-    revealNow();
-    await nextFrames(1);
+    /* 2.5.0: sai um, entra o outro. Antes os dois ficavam meio transparentes
+       ao mesmo tempo (o velho por cima, z-index 8) e o aparelho velho virava
+       uma caixa cinza atrás do novo, a "hitbox". Agora o velho sai na hora do
+       clique, sem blur (blur em elemento grande engasga), e o novo entra POR
+       CIMA, opaco quase de imediato, com a mola. */
     const o = t.offsetWidth / 2,
       s = t.offsetHeight / 2,
       i = t.style.transform;
-    n.style.opacity = "";
-    // o novo fica quase opaco antes de o velho começar a sumir: sem a
-    // imagem "lavada" de dois aparelhos meio transparentes ao mesmo tempo
+    ((t.style.zIndex = "0"), (n.style.zIndex = "9"));
     const r = t.animate(
+      [
+        { opacity: 1, transform: i },
+        {
+          opacity: 0,
+          transform: `${i} translate(${o}px,${s}px) scale(.965) translate(${-o}px,${-s}px)`,
+        },
+      ],
+      { duration: 200, easing: EASE_OUT, fill: "forwards" },
+    );
+    // o site novo carrega enquanto o velho sai; o novo só entra quando o velho
+    // já quase sumiu, para não haver dupla exposição
+    (await Promise.all([Promise.race([loadFrames(), wait(1200)]), wait(150)]),
+      revealNow(),
+      await nextFrames(1),
+      (n.style.opacity = ""));
+    const c = n.animate(
         [
-          { opacity: 1, filter: "blur(0px)", transform: i },
-          { opacity: 1, filter: "blur(0px)", transform: i, offset: 0.4 },
-          {
-            opacity: 0,
-            filter: "blur(2px)",
-            transform: `${i} translate(${o}px,${s}px) scale(.98) translate(${-o}px,${-s}px)`,
-          },
+          { transform: "scale(.965)", transformOrigin: "50% 50%" },
+          { transform: "none", transformOrigin: "50% 50%" },
         ],
-        { duration: 280, easing: EASE_OUT, fill: "forwards" },
+        { duration: 560, easing: SPRING },
       ),
-      c = n.animate(
-        [
-          { opacity: 0, transform: "scale(.98)", transformOrigin: "50% 50%" },
-          { opacity: 1, transform: "none", transformOrigin: "50% 50%" },
-        ],
-        { duration: 240, easing: EASE_OUT },
-      );
-    (await done(r), t.remove(), await done(c));
+      l = n.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 140,
+        easing: "linear",
+      });
+    (await done(r), t.remove(), await done(c), await done(l), (n.style.zIndex = ""));
   } catch (a) {
     (console.warn(a),
       logErr?.(a, "troca"),
       document.querySelectorAll("#device .old-dev").forEach((n) => n.remove()),
-      devEl && (devEl.style.opacity = ""));
+      devEl && ((devEl.style.opacity = ""), (devEl.style.zIndex = "")));
   } finally {
     setBusy(!1);
   }
@@ -2601,7 +2611,8 @@ function syncControls() {
         : !!prefs.ipadLand;
   (t.classList.toggle("land", o),
     (t.querySelector("span").textContent = o ? "Deitado" : "Em p\xE9"),
-    (a.hidden = e !== "duo"));
+    (a.hidden = e !== "duo"),
+    ($("#d3Btn").hidden = e !== "duo"));
   const s = $("#modelBtn");
   ((s.hidden = !MODELS[e]),
     MODELS[e] &&
@@ -2619,7 +2630,8 @@ function syncControls() {
     a.classList.toggle("opened", !!prefs.duoOpen),
     (a.querySelector("span").textContent = prefs.duoOpen
       ? "Aberto"
-      : "Fechado"));
+      : "Fechado"),
+    d3Active() && syncD3());
 }
 const SCHEME_ORIG = new WeakMap();
 function applyScheme(e) {
@@ -2684,6 +2696,7 @@ function setDark() {
 function setFinish(e, t) {
   for (const [a, n] of Object.entries(finishVars(e, t)))
     devEl.style.setProperty(a, n);
+  e === "duo" && d3?.setFinish(t);
 }
 function startUrl() {
   return (
@@ -4743,7 +4756,8 @@ function shotSuffix() {
   return `${prefs.device}${t}${e}`;
 }
 async function exportPNG(e = 2) {
-  if (exporting || !devEl) return;
+  if (d3) return exportD3();
+  if (exporting || !devEl || d3Busy) return;
   exporting = !0;
   const t = $("#sidePng");
   t.disabled = !0;
@@ -5673,12 +5687,15 @@ function setFreeSize(e, t) {
     });
   }),
   ($("#foldBtn").onclick = () =>
-    morphDevice("fold", {
+    d3Busy ||
+    (d3
+      ? (d3.setOpen(!d3.open), syncD3())
+      : morphDevice("fold", {
       open: !prefs.duoOpen,
       apply: () => {
         prefs.duoOpen = !prefs.duoOpen;
       },
-    })),
+    }))),
   ($("#exitBtn").onclick = () => present(!1)));
 function flipHolder(e, t = 380, ease = "cubic-bezier(.3,0,.2,1)") {
   const a = holder.getBoundingClientRect();
@@ -5823,7 +5840,12 @@ function handleKey(e) {
     6: "android",
     7: "livre",
   };
+  if (d3Active() && /^[lLtT0+=_-]$/.test(e.key)) return;
+  if (e.key === "Escape" && d3Active()) return closeDuo3d();
   (a[e.key] && switchDevice(a[e.key]),
+    (e.key === "d" || e.key === "D") &&
+      prefs.device === "duo" &&
+      setDuo3d(!d3Active()),
     (e.key === "r" || e.key === "R") && reloadFrame(),
     (e.key === "e" || e.key === "E") &&
       exportPNG(isPhone(prefs.device) ? 3 : 2),
@@ -5871,6 +5893,186 @@ function handleKey(e) {
       }),
     updateAddr());
 })();
+/* ---------- iPhone Duo em 3D (2.5.0) ----------
+   Como o visualizador do Galaxy Z Fold8 no site da Samsung: o aparelho vira
+   um modelo 3D (assets/duo3d.js, three.js) que se gira 360° arrastando, abre
+   e fecha pelo próprio botão Fechado/Aberto e troca de cor pelas bolinhas.
+   As duas telas são capturas do site (a de fora com o Duo fechado e a de
+   dentro com o Duo aberto deitado), tiradas com o mesmo desenho da
+   exportação em PNG. */
+// var e function: o syncControls roda no carregamento, antes desta parte
+var d3 = null,
+  d3Busy = !1,
+  d3Mod = null;
+function d3Active() {
+  return !!d3 || d3Busy;
+}
+function duoFinishNow() {
+  const e = finishesOf("duo");
+  return e[prefs.finish[finishKey("duo")]] || Object.values(e)[0];
+}
+// desenha a tela do Duo (vidro preto + site) num canvas, no estado pedido
+async function duoShot(e) {
+  const t = srcOf(units[0]),
+    a = !!prefs.duoOpen === e && (!e || !!prefs.duoLand);
+  let n = devEl,
+    o = units[0],
+    s = null;
+  if (!a) {
+    if (!t || t === "about:blank") return null;
+    ((s = duoGhost3d(devEl, e, t)),
+      await Promise.race([s.ready, new Promise((l) => setTimeout(l, 9e3))]),
+      await new Promise((l) => setTimeout(l, 350)),
+      scrollToRatio(s.frame, scrollRatio(units[0].frame)),
+      await new Promise((l) => setTimeout(l, 150)),
+      (n = s.el),
+      (o = { frame: s.frame }),
+      Object.assign(n.style, {
+        visibility: "visible",
+        opacity: "0",
+        pointerEvents: "none",
+      }));
+  }
+  let i = null;
+  try {
+    const l = await loadScript(window, "assets/vendor/html-to-image.js");
+    try {
+      const f = await captureSite(2, o);
+      ((i = document.createElement("img")),
+        (i.className = "shot"),
+        (i.src = f.toDataURL("image/png")),
+        await i.decode(),
+        $(".viewport", n).append(i));
+    } catch (f) {
+      console.warn(f);
+    }
+    return (
+      n.classList.add("exporting"),
+      await l.toCanvas($(".dz-bezel", n), {
+        pixelRatio: 2,
+        backgroundColor: null,
+        style: { margin: "0", zoom: "1" },
+        // o reflexo agora é de verdade, no 3D
+        filter: (f) =>
+          f.tagName !== "IFRAME" &&
+          !(f.classList?.contains("glare") || f.classList?.contains("dz-find")),
+        ...(location.protocol === "file:" ? { skipFonts: !0 } : {}),
+      })
+    );
+  } finally {
+    (i?.remove(), n.classList.remove("exporting"), s?.el.remove());
+  }
+}
+function d3Overlay() {
+  const e = document.createElement("div");
+  ((e.className = "d3"), (e.id = "d3"));
+  const t = [
+    ["front", "Frente"],
+    ["back", "Trás"],
+    ["left", "Esquerda"],
+    ["right", "Direita"],
+    ["top", "Cima"],
+    ["bottom", "Baixo"],
+  ];
+  return (
+    (e.innerHTML = `<div class="d3-load" role="status"><i class="d3-spin"></i>Montando o Duo em 3D…</div>
+    <div class="d3-views" role="group" aria-label="\xC2ngulo">${t.map(([a, n]) => `<button type="button" data-v="${a}">${n}</button>`).join("")}</div>
+    <p class="d3-hint">Arraste para girar \xB7 roda do mouse aproxima \xB7 Esc sai</p>`),
+    e.querySelector(".d3-views").addEventListener("click", (a) => {
+      const n = a.target.closest("button[data-v]");
+      n && d3?.view(n.dataset.v);
+    }),
+    e
+  );
+}
+function syncD3() {
+  const e = $("#d3Btn"),
+    t = $("#foldBtn");
+  (e.classList.toggle("on", d3Active()),
+    e.setAttribute("aria-pressed", d3Active()),
+    document.body.classList.toggle("d3-on", d3Active()),
+    d3Active() &&
+      (($("#rotateBtn").hidden = !0),
+      d3 &&
+        (t.classList.toggle("opened", d3.open),
+        (t.querySelector("span").textContent = d3.open ? "Aberto" : "Fechado"))));
+}
+async function setDuo3d(e) {
+  if (e === d3Active()) return;
+  if (!e) return closeDuo3d();
+  if (prefs.device !== "duo" || !devEl || morphing) return;
+  (compareOn && setCompare(!1),
+    document.body.classList.contains("present") && present(!1),
+    loupeOn && setLoupe(!1),
+    (d3Busy = !0));
+  const t = d3Overlay();
+  ($(".stagewrap").append(t), syncD3());
+  REDUCE.matches ||
+    t.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 220,
+      easing: EASE_OUT,
+    });
+  try {
+    d3Mod ??= import("./assets/duo3d.js?v=" + APP_VERSION);
+    // em sequência: a exportação também desenha uma tela por vez
+    const a = await duoShot(!0),
+      n = d3Busy ? await duoShot(!1) : null,
+      o = await d3Mod;
+    if (!d3Busy) return;
+    (a && n) ||
+      note(
+        "N\xE3o consegui copiar a p\xE1gina para a tela do 3D (endere\xE7o de outro dom\xEDnio?): a tela aparece apagada.",
+      );
+    ((d3 = o.createDuo3d(t, {
+      open: !!prefs.duoOpen,
+      inner: a,
+      cover: n,
+      finish: duoFinishNow(),
+    })),
+      t.classList.add("ready"));
+  } catch (a) {
+    (console.warn(a),
+      note("N\xE3o consegui montar o 3D" + exportWhy(a)),
+      closeDuo3d(!0));
+  } finally {
+    ((d3Busy = !1), syncD3());
+  }
+}
+// sair do 3D; o aparelho de antes volta no mesmo estado (aberto ou fechado)
+function closeDuo3d(e = !1) {
+  const t = d3 ? d3.open : null;
+  ((d3Busy = !1), d3?.dispose(), (d3 = null));
+  const a = $("#d3");
+  (a &&
+    (REDUCE.matches
+      ? a.remove()
+      : a
+          .animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration: 180,
+            easing: EASE_OUT,
+          })
+          .finished.then(
+            () => a.remove(),
+            () => a.remove(),
+          )),
+    syncD3(),
+    syncControls(),
+    !e &&
+      t !== null &&
+      t !== !!prefs.duoOpen &&
+      prefs.device === "duo" &&
+      $("#foldBtn").click());
+}
+async function exportD3() {
+  if (!d3) return;
+  note("Gerando a imagem…", 0);
+  try {
+    (download(await d3.png(3), pngName("duo-3d.png")), note("PNG do 3D salvo.", 2600));
+  } catch (e) {
+    note("N\xE3o consegui salvar o PNG" + exportWhy(e));
+  }
+}
+$("#d3Btn").onclick = () => setDuo3d(!d3Active());
 function toggleKeys(e) {
   const t = $("#keys");
   ((e = e ?? t.hidden), (t.hidden = !e));
@@ -6087,7 +6289,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.4.0",
+const APP_VERSION = "2.5.0",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},

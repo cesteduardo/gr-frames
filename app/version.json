@@ -1,7 +1,14 @@
 {
- "version": "2.4.0",
+ "version": "2.5.0",
  "date": "2026-11-26",
  "history": [
+  {
+   "version": "2.5.0",
+   "date": "2026-11-26",
+   "notes": [
+    "iPhone Duo em 3D (botão 3D ou tecla D), no estilo do visualizador do Galaxy Z Fold8 da Samsung: arraste para girar 360°, use a roda do mouse para aproximar e os botões Frente, Trás, Esquerda, Direita, Cima e Baixo. O botão Fechado/Aberto dobra o aparelho na dobradiça, as cores trocam na hora e as duas telas mostram o seu site. Com o 3D aberto, o PNG sai com fundo transparente."
+   ]
+  },
   {
    "version": "2.4.0",
    "date": "2026-11-26",

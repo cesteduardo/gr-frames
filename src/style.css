@@ -2804,13 +2804,18 @@ body.present:not(.moved) .stage {
   opacity: 0.5;
   cursor: progress;
 }
+/* o html-to-image não desenha backdrop-filter e deixava um retângulo branco
+   no lugar do vidro (a doca e a lupa do Duo ficaram de fora até a 2.5.0) */
 .exporting .dev .ios-safari > *,
-.dev.exporting .ios-safari > * {
+.dev.exporting .ios-safari > *,
+.exporting .dev :is(.dz-dock, .dz-search),
+.dev.exporting :is(.dz-dock, .dz-search) {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: #f8f8f8f0;
 }
-.dev.exporting .ios-safari.dark > * {
+.dev.exporting .ios-safari.dark > *,
+.dev.exporting .dz-col.dark :is(.dz-dock, .dz-search) {
   background: #3a3a3ef2;
 }
 .exporting {
@@ -6368,4 +6373,133 @@ body.tips-warm .itog:hover:after,
 body.tips-warm .tipped:hover:after {
   transition-delay: 0s;
   transition-duration: 0s;
+}
+
+/* ---------- iPhone Duo em 3D (2.5.0) ---------- */
+/* opacity, não visibility: o visibility é herdado e a captura da tela do Duo
+   (feita com o 3D já aberto) saía toda invisível, preta */
+body.d3-on #holder,
+body.d3-on .readout {
+  opacity: 0;
+  pointer-events: none;
+}
+.d3 {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.d3-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+.d3-canvas:active {
+  cursor: grabbing;
+}
+.d3-load {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 16px 0 12px;
+  border-radius: 980px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background: var(--glass);
+  backdrop-filter: var(--glass-fx);
+  -webkit-backdrop-filter: var(--glass-fx);
+  box-shadow: var(--glass-sh);
+  transition:
+    opacity 0.2s var(--ease-out, ease),
+    transform 0.2s var(--ease-out, ease);
+}
+.d3.ready .d3-load {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+}
+.d3-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--soft);
+  border-top-color: var(--ink-2);
+  animation: d3spin 0.8s linear infinite;
+}
+@keyframes d3spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.d3-views {
+  position: absolute;
+  left: 50%;
+  bottom: 54px;
+  translate: -50% 0;
+  display: flex;
+  gap: 2px;
+  height: 36px;
+  padding: 2px;
+  border-radius: 980px;
+  background: var(--glass);
+  backdrop-filter: var(--glass-fx);
+  -webkit-backdrop-filter: var(--glass-fx);
+  box-shadow: var(--glass-sh);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.3s var(--ease-out, ease) 0.25s,
+    transform 0.3s var(--ease-out, ease) 0.25s;
+}
+.d3.ready .d3-views,
+.d3.ready .d3-hint {
+  opacity: 1;
+  transform: none;
+}
+.d3-views button {
+  height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 980px;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.d3-views button:hover {
+  background: var(--hov);
+  color: var(--ink);
+}
+.d3-views button:active {
+  transform: scale(0.97);
+}
+.d3-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22px;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-3);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s var(--ease-out, ease) 0.35s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .d3-spin {
+    animation-duration: 2.4s;
+  }
 }
