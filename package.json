@@ -12,7 +12,7 @@
     "test": "vitest run && playwright test",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "pacote": "npm run build && cd dist && zip -qr ../gr-frames.zip ."
+    "pacote": "npm run build && rm -f gr-frames.zip && cd dist && zip -qr ../gr-frames.zip ."
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
