@@ -21,10 +21,20 @@ export interface Recent {
   bytes: number;
 }
 
+/* Versão 2: a 2.x usava o mesmo banco ("grframes", versão 1) com as tabelas
+   "meta" e "data", num formato que a 3.0 não lê. Subir a versão faz o navegador
+   chamar a migração: cria "recents" e apaga as cópias antigas (liberando espaço). */
+const DB_VERSION = 2;
+
 function db(): Promise<IDBDatabase> {
   return new Promise((ok, fail) => {
-    const req = indexedDB.open(DB, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'key' });
+    const req = indexedDB.open(DB, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      for (const old of ['meta', 'data']) if (d.objectStoreNames.contains(old)) d.deleteObjectStore(old);
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'key' });
+    };
+    req.onblocked = () => fail(new Error('banco ocupado por outra aba'));
     req.onsuccess = () => ok(req.result);
     req.onerror = () => fail(req.error);
   });

@@ -176,3 +176,33 @@ test('no celular, nada vaza para os lados', async ({ browser }) => {
   await expect(page.locator('.side')).toHaveClass(/closed/);
   await ctx.close();
 });
+
+test('quem usou a 2.x: o banco antigo é migrado e os recentes funcionam', async ({ page }) => {
+  // recria o banco como a 2.5.1 deixava, numa página que não é o app (o app
+  // abriria o banco antes e bloquearia a recriação)
+  await page.goto('./exemplo/index.html');
+  await page.evaluate(async () => {
+    await new Promise<void>((ok, fail) => {
+      const del = indexedDB.deleteDatabase('grframes');
+      del.onsuccess = () => ok();
+      del.onerror = del.onblocked = () => fail(new Error('não apagou'));
+    });
+    await new Promise<void>((ok, fail) => {
+      const r = indexedDB.open('grframes', 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore('meta', { keyPath: 'id' });
+        r.result.createObjectStore('data', { keyPath: 'id' });
+      };
+      r.onsuccess = () => (r.result.close(), ok());
+      r.onerror = () => fail(r.error);
+    });
+  });
+  await page.goto('./');
+  await page.locator('input[type=file]').first().setInputFiles(FIXTURE);
+  await expect(site(page).locator('h1')).toHaveText('Um site de teste');
+  await page.getByRole('button', { name: 'Fechar o projeto' }).click();
+  await expect(page.locator('.recent .ritem')).toHaveCount(1);
+  await page.reload();
+  // reabre sozinho o último projeto
+  await expect(site(page).locator('h1')).toHaveText('Um site de teste');
+});
