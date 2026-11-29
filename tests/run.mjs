@@ -1,0 +1,220 @@
+// GR Frames · testes automáticos no navegador (Chromium, pelo Playwright).
+//   npm test            testa o código de src/ (o que está no index.html)
+//   npm run test:dist   testa a pasta dist/ gerada pelo build
+// Na primeira vez: npm install && npx playwright install chromium
+import { fileURLToPath } from 'url';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
+import { chromium } from 'playwright';
+import { serve } from '../tools/serve.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');  // fonte
+const dir = path.join(root, process.argv[2] || '.');
+const PORT = 4801, BASE = `http://localhost:${PORT}/`;
+const SITE = path.join(root, 'tests/fixtures/site');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'grf-'));
+const results = [];
+const srv = await serve(dir, PORT);
+// CHROMIUM_PATH: usar um Chromium já instalado em vez do baixado pelo Playwright
+const browser = await chromium.launch({ args: ['--auto-accept-this-tab-capture', ...(process.env.GPU_ARGS||'').split(' ').filter(Boolean)], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+
+async function page(opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, ...opts });
+  const p = await ctx.newPage();
+  p.errors = [];
+  p.on('pageerror', e => p.errors.push(e.message));
+  p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) p.errors.push(m.text().slice(0, 200)); });
+  return p;
+}
+async function test(name, fn) {
+  const t0 = Date.now();
+  try { await fn(); results.push([true, name, Date.now() - t0]); console.log(`  ✓ ${name}`); }
+  catch (e) { results.push([false, name, Date.now() - t0, e.message]); console.log(`  ✗ ${name}\n      ${e.message.split('\n')[0]}`); }
+}
+const ok = (c, msg) => { if (!c) throw new Error(msg); };
+const leftovers = p => p.evaluate(() => ({ off: document.querySelectorAll('#device .scr-off').length, rig: document.querySelectorAll('.fold-rig').length, ghost: document.querySelectorAll('.switch-ghost, .fold3d-edge, .fold3d-cast, #device .old-dev').length + [...document.querySelectorAll('.fold3d-ghost')].filter(g => getComputedStyle(g).visibility !== 'hidden').length, moving: document.body.classList.contains('moving') }));
+// as animações terminam em até ~2 s; numa máquina lenta, espera até 6 s
+const noLeftovers = async p => {
+  let l; for (let i = 0; i < 30; i++) { l = await leftovers(p); if (!l.off && !l.rig && !l.ghost && !l.moving) return; await p.waitForTimeout(200); }
+  ok(false, 'sobras de animação: ' + JSON.stringify(l));
+};
+const frameFits = p => p.evaluate(() => { const f = document.querySelector('.dev iframe'), v = f.closest('.viewport'); return { iw: f.contentWindow.innerWidth, vp: VP(), fw: f.offsetWidth * 0 + Math.round(f.getBoundingClientRect().width), vw: Math.round(v.getBoundingClientRect().width) }; });
+async function download(p, click) { const d = p.waitForEvent('download', { timeout: 120000 }); await click(); const x = await d; const f = path.join(tmp, x.suggestedFilename()); await x.saveAs(f); return f; }
+
+console.log(`GR Frames · testes em ${path.relative(root, dir) || 'src'} (${BASE})\n`);
+const p = await page();
+
+await test('abre sem erros e mostra o aparelho', async () => {
+  await p.goto(BASE); await p.waitForTimeout(1500);
+  ok(await p.$('.dev iframe'), 'sem aparelho');
+  ok(!p.errors.length, p.errors.join(' | '));
+});
+await test('site de exemplo abre', async () => {
+  await p.evaluate(() => openSample()); await p.waitForTimeout(2000);
+  ok(await p.evaluate(() => active?.domain) === 'auroracafe.com.br', 'exemplo não abriu');
+});
+for (const d of ['iphone', 'duo', 'ipad', 'macbook', 'mac', 'android', 'livre']) {
+  await test(`aparelho ${d}: o site ocupa a tela certa`, async () => {
+    await p.click(`#deviceSeg [data-device="${d}"]`); await p.waitForTimeout(1600);
+    const f = await frameFits(p);
+    ok(f.iw === f.vp, `o site recebe ${f.iw} pt, devia ser ${f.vp}`);
+    ok(Math.abs(f.fw - f.vw) <= 2, `iframe ${f.fw}px numa tela de ${f.vw}px`);
+    await noLeftovers(p);
+  });
+}
+await test('modelos: Pro Max e Galaxy', async () => {
+  await p.click('#deviceSeg [data-device="iphone"]'); await p.waitForTimeout(1200);
+  await p.click('#modelBtn'); await p.waitForTimeout(1500);
+  ok((await frameFits(p)).iw === 440, 'Pro Max não tem 440 pt');
+  await p.click('#modelBtn'); await p.waitForTimeout(1500);
+  await p.click('#deviceSeg [data-device="android"]'); await p.waitForTimeout(1200);
+  const a = await p.evaluate(() => modelId());
+  await p.click('#modelBtn'); await p.waitForTimeout(1500);
+  const b = await p.evaluate(() => [modelId(), document.querySelector('.dev iframe').contentWindow.innerWidth]);
+  ok(a !== b[0] && (b[1] === 360 || b[1] === 412), 'troca de modelo Android: ' + JSON.stringify([a, b]));
+  await noLeftovers(p);
+});
+await test('MacBook Neo: modelo, tela de 1408 e as quatro cores', async () => {
+  await p.click('#deviceSeg [data-device="macbook"]'); await p.waitForTimeout(1500);
+  await p.click('#modelBtn'); await p.waitForTimeout(1800);
+  const r = await p.evaluate(() => [modelId(), devEl.classList.contains('neo'), document.querySelector('.dev iframe').contentWindow.innerWidth, document.querySelectorAll('#swatches button').length, !!document.querySelector('.dev .mb-notch')]);
+  ok(r[0] === 'neo' && r[1] && r[2] === 1408 && r[3] === 4 && !r[4], 'Neo: ' + JSON.stringify(r));
+  await p.evaluate(() => setRes(1204)); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => document.querySelector('.dev iframe').contentWindow.innerWidth) === 1204, 'Neo a 1204');
+  await p.click('#modelBtn'); await p.waitForTimeout(1800);
+  const q = await p.evaluate(() => [modelId(), document.querySelector('.dev iframe').contentWindow.innerWidth]);
+  ok(q[0] === 'pro' && q[1] === 1512, 'volta ao Pro 14: ' + JSON.stringify(q));
+  await noLeftovers(p);
+});
+await test('girar o iPhone mantém a página e a rolagem', async () => {
+  await p.click('#deviceSeg [data-device="iphone"]'); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelector('.dev iframe').contentWindow.scrollTo(0, 300)); await p.waitForTimeout(200);
+  await p.click('#rotateBtn'); await p.waitForTimeout(1600);
+  const r = await p.evaluate(() => [prefs.iphoneLand, document.querySelector('.dev iframe').contentWindow.scrollY]);
+  ok(r[0] === true && r[1] > 200, 'depois de girar: ' + JSON.stringify(r));
+  await noLeftovers(p);
+  await p.click('#rotateBtn'); await p.waitForTimeout(1600);
+});
+await test('Duo abre e fecha, em pé e deitado, sem sobras', async () => {
+  await p.click('#deviceSeg [data-device="duo"]'); await p.waitForTimeout(1500);
+  for (const land of [false, true]) {
+    await p.evaluate(l => { prefs.duoOpen = false; prefs.duoLand = l; buildDevice(); }, land); await p.waitForTimeout(1200);
+    await p.click('#foldBtn'); await p.waitForTimeout(2200);
+    ok(await p.evaluate(() => devEl.classList.contains('open')), 'não abriu');
+    await noLeftovers(p);
+    await p.click('#foldBtn'); await p.waitForTimeout(2200);
+    ok(await p.evaluate(() => !devEl.classList.contains('open')), 'não fechou');
+    await noLeftovers(p);
+  }
+});
+await test('pesquisa: endereço × pesquisa', async () => {
+  const r = await p.evaluate(() => ['pastelaria fuji', 'grbrands.com.br', 'localhost:5173', 'https://x.com/a b', 'são paulo', 'café.com.br/menu', 'gr', 'contato.html', '192.168.0.2:8080'].map(t => [t, GRF_SEARCH.isAddress(t)]));
+  const want = [false, true, true, true, false, true, false, false, true];
+  ok(r.every((x, i) => x[1] === want[i]), JSON.stringify(r));
+});
+await test('pesquisa pela lateral abre o Google no aparelho', async () => {
+  await p.fill('#urlInput', 'pastelaria fuji rio preto'); await p.press('#urlInput', 'Enter'); await p.waitForTimeout(800);
+  const ext = await p.evaluate(() => document.querySelector('.dev iframe').dataset.ext);
+  ok(ext === 'https://www.google.com/search?igu=1&hl=pt-BR&q=pastelaria%20fuji%20rio%20preto', 'abriu ' + ext);
+  await p.fill('#urlInput', 'grbrands.com.br'); await p.press('#urlInput', 'Enter'); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => document.querySelector('.dev iframe').dataset.ext) === 'https://grbrands.com.br/', 'endereço virou pesquisa');
+});
+await test('barra do aparelho: página do projeto fica no projeto, o resto pesquisa', async () => {
+  await p.evaluate(() => openSample()); await p.waitForTimeout(2000);
+  await p.evaluate(() => go('cardapio')); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => curPage()) === 'cardapio.html', 'cardapio: ' + await p.evaluate(() => curPage()));
+  await p.evaluate(() => go('melhores cafés de rio preto')); await p.waitForTimeout(600);
+  ok(/google\.com\/search\?igu=1.*caf%C3%A9s/.test(await p.evaluate(() => document.querySelector('.dev iframe').dataset.ext)), 'não pesquisou');
+  ok(await p.evaluate(() => document.querySelector('#device .addr')?.placeholder) === 'Pesquisar ou digitar endereço', 'placeholder');
+  await p.evaluate(() => openSample()); await p.waitForTimeout(1500);
+});
+await test('salvar PNG', async () => {
+  await p.click('#deviceSeg [data-device="iphone"]'); await p.waitForTimeout(1500);
+  const f = await download(p, () => p.click('#sidePng'));
+  ok(f.endsWith('.png') && fs.statSync(f).size > 50000, 'PNG pequeno ou ausente');
+});
+await test('feed 4:5 em JPG com fundo escuro', async () => {
+  await p.click('#sideBg [data-value="dark"]'); await p.selectOption('#sideSize', 'feed'); await p.click('#sideFmt [data-value="jpg"]');
+  const f = await download(p, () => p.click('#sidePng'));
+  ok(f.endsWith('-feed.jpg'), 'nome: ' + path.basename(f));
+  ok(await p.evaluate(() => /1080 × 1350/.test(document.getElementById('notice').textContent)), 'tamanho errado');
+});
+await test('página inteira', async () => {
+  await p.selectOption('#sideSize', 'page'); await p.click('#sideFmt [data-value="png"]');
+  const f = await download(p, () => p.click('#sidePng'));
+  ok(/pagina-inteira/.test(f), 'nome: ' + path.basename(f));
+  await p.selectOption('#sideSize', 'device'); await p.click('#sideBg [data-value="none"]');
+});
+await test('composição com iPhone e Android', async () => {
+  await p.click('#sideCombo'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelectorAll('#resMenu input').forEach(i => { i.checked = ['iphone', 'android'].includes(i.value); i.onchange(); }));
+  const f = await download(p, () => p.click('#comboGo'));
+  ok(/composicao-.*iphone/.test(f) && /android/.test(f), 'nome: ' + path.basename(f));
+  await p.waitForTimeout(1500); await noLeftovers(p);
+});
+await test('apresentação em arquivo abre e navega', async () => {
+  await p.click('#deviceSeg [data-device="android"]'); await p.waitForTimeout(1500);
+  await p.click('#sidePresent'); await p.waitForTimeout(300);
+  const f = await download(p, () => p.click('#prFile'));
+  const q = await page({ viewport: { width: 390, height: 844 } });
+  await q.goto('file://' + f); await q.waitForTimeout(1200);
+  await q.frameLocator('iframe').locator('a.btn[href="cardapio.html"]').first().click(); await q.waitForTimeout(800);
+  const h1 = await q.evaluate(() => document.querySelector('iframe').contentDocument.querySelector('h1')?.textContent);
+  ok(h1 === 'Cardápio', 'não navegou: ' + h1);
+  ok(!q.errors.length, q.errors.join(' | '));
+});
+await test('abrir pasta e navegar (links relativos e com /)', async () => {
+  await p.click('#deviceSeg [data-device="iphone"]'); await p.waitForTimeout(1200);
+  await p.setInputFiles('#dirInput', SITE); await p.waitForTimeout(2000);
+  await p.frameLocator('.dev iframe').locator('a[href="/contato.html"]').click(); await p.waitForTimeout(1200);
+  ok(await p.evaluate(() => document.querySelector('.dev iframe').contentDocument.querySelector('h1')?.textContent) === 'Contato', 'link com / falhou');
+});
+await test('sem internet: o app recarrega e o projeto volta', async () => {
+  await p.waitForTimeout(3500);
+  await p.context().setOffline(true);
+  await p.reload(); await p.waitForTimeout(2500);
+  const r = await p.evaluate(() => [!!document.querySelector('.dev'), active?.name]);
+  await p.context().setOffline(false);
+  ok(r[0] && r[1] === 'site', 'offline: ' + JSON.stringify(r));
+});
+await test('leitura direta (sem service worker)', async () => {
+  const q = await page();
+  await q.goto(BASE + "?direto"); await q.waitForTimeout(1500);
+  await q.setInputFiles('#dirInput', SITE); await q.waitForTimeout(2000);
+  await q.frameLocator('.dev iframe').locator('a[href="sobre/"]').click(); await q.waitForTimeout(1200);
+  ok(await q.evaluate(() => document.querySelector('.dev iframe').contentDocument.querySelector('h1')?.textContent) === 'Sobre', 'navegação direta falhou');
+  ok(!q.errors.length, q.errors.join(' | '));
+});
+await test('vídeo de 8 s, só o aparelho', async () => {
+  const vb = await chromium.launch({ args: ['--auto-accept-this-tab-capture', '--use-fake-ui-for-media-stream', ...(process.env.GPU_ARGS||'').split(' ').filter(Boolean)], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+  try {
+    const v = await (await vb.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })).newPage();
+    await v.goto(BASE); await v.waitForTimeout(1500);
+    await v.evaluate(() => openSample()); await v.waitForTimeout(1500);
+    await v.click('#sideVideo'); await v.waitForTimeout(300);
+    await v.click('#vidSecs [data-value="8"]');
+    const f = await download(v, () => v.click('#vidGo'));
+    ok(/\.(mp4|webm)$/.test(f) && fs.statSync(f).size > 20000, 'vídeo ausente');
+  } finally { await vb.close().catch(() => { }); }
+});
+await test('Duo em 3D: abre, dobra e sai sem sobras', async () => {
+  await p.click('#deviceSeg [data-device="duo"]'); await p.waitForTimeout(1800);
+  await p.click('#d3Btn');
+  await p.waitForSelector('.d3.ready', { timeout: 30000 });
+  ok(await p.$('.d3-canvas'), 'sem canvas do 3D');
+  const antes = await p.evaluate(() => d3.open);
+  await p.click('#foldBtn'); await p.waitForTimeout(1500);
+  ok(await p.evaluate(() => d3.open) !== antes, 'o botão não dobrou o 3D');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(2600);
+  ok(!(await p.$('#d3')), 'o 3D não saiu');
+  ok(await p.evaluate(() => !!prefs.duoOpen) !== antes, 'o aparelho não voltou no estado do 3D');
+  await noLeftovers(p);
+});
+await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
+
+await browser.close(); srv.close();
+fs.rmSync(tmp, { recursive: true, force: true });
+const fail = results.filter(r => !r[0]);
+console.log(`\n${results.length - fail.length} de ${results.length} testes passaram${fail.length ? ` · ${fail.length} falharam` : ''}.`);
+process.exit(fail.length ? 1 : 0);

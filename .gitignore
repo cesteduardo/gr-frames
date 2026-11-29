@@ -1,11 +1,7 @@
 node_modules/
-dist/
-gr-frames.zip
-test-results/
-playwright-report/
 .DS_Store
 *.log
-# gerador de molduras: modelos 3D e luz baixados por tools/render/baixar.sh
 tools/render/models/
 tools/render/hdri/
 tools/render/basis/
+# gerador de molduras: modelos 3D e luz baixados por tools/render/baixar.sh

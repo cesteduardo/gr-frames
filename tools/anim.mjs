@@ -1,0 +1,83 @@
+// Mede e filma cada animação do GR Frames (Chromium com GPU).
+import fs from 'fs';
+import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+const DIR = process.argv[2] || 'dist', OUT = process.argv[3] || 'film';
+const ONLY = process.argv[4] ? process.argv[4].split(',') : null;
+fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT);
+const srv = await serve(DIR, 4810);
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: process.env.GPU_ARGS.split(' ') });
+const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 } });
+const p = await ctx.newPage();
+const cdp = await ctx.newCDPSession(p);
+await p.goto('http://localhost:4810/'); await p.waitForTimeout(1500);
+await p.evaluate(() => openSample()); await p.waitForTimeout(2500);
+await p.evaluate(() => {
+  window.__m = { on: false, gaps: [], last: 0, loaf: [] };
+  const tick = t => { const m = window.__m; if (m.on) { if (m.last) m.gaps.push(t - m.last); m.last = t; } requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  try { new PerformanceObserver(l => { if (window.__m.on) for (const e of l.getEntries()) window.__m.loaf.push({ d: Math.round(e.duration), blocking: Math.round(e.blockingDuration), render: Math.round(e.renderStart ? e.startTime + e.duration - e.renderStart : 0), scripts: e.scripts.slice(0, 2).map(s => (s.sourceFunctionName || s.invoker || '').slice(0, 40) + ':' + Math.round(s.duration)) }); }).observe({ type: 'long-animation-frame' }); } catch { }
+});
+const results = [];
+async function run(name, fn, ms = 1600) {
+  // cenas não pedidas rodam sem filmar, para o estado do app seguir a sequência
+  if (ONLY && !ONLY.includes(name)) { await fn(); await p.waitForTimeout(ms); return; }
+  const frames = [];
+  const onFrame = async ({ data, metadata, sessionId }) => { frames.push({ t: metadata.timestamp, data }); cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => { }); };
+  cdp.on('Page.screencastFrame', onFrame);
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 60, maxWidth: 960, maxHeight: 540, everyNthFrame: 1 });
+  await p.waitForTimeout(150);
+  await p.evaluate(() => { Object.assign(window.__m, { on: true, gaps: [], last: 0, loaf: [] }); });
+  const t0 = Date.now(); await fn(); await p.waitForTimeout(ms);
+  const m = await p.evaluate(() => { window.__m.on = false; return { gaps: window.__m.gaps, loaf: window.__m.loaf }; });
+  await cdp.send('Page.stopScreencast'); cdp.off('Page.screencastFrame', onFrame);
+  const g = m.gaps.slice().sort((a, b) => a - b), dur = m.gaps.reduce((s, x) => s + x, 0);
+  const r = { name, fps: Math.round(1000 * g.length / dur), p95: Math.round(g[Math.floor(g.length * .95)] || 0), worst: Math.round(g.at(-1) || 0), janky: g.filter(x => x > 25).length, loaf: m.loaf.sort((a, b) => b.d - a.d).slice(0, 3), shots: frames.length };
+  results.push(r); console.log(JSON.stringify(r));
+  const d = `${OUT}/${name}`; fs.mkdirSync(d);
+  const ft0 = frames[0]?.t || 0;
+  frames.forEach((f, i) => fs.writeFileSync(`${d}/${String(i).padStart(3, '0')}_${Math.round((f.t - ft0) * 1000)}ms.jpg`, Buffer.from(f.data, 'base64')));
+}
+const click = s => p.click(s);
+const key = k => p.keyboard.press(k);
+await run('troca-iphone-macbook', () => click('#deviceSeg [data-device="macbook"]'));
+await run('troca-macbook-ipad', () => click('#deviceSeg [data-device="ipad"]'));
+await run('troca-ipad-iphone', () => click('#deviceSeg [data-device="iphone"]'));
+await run('modelo-promax', () => click('#modelBtn'));
+await run('modelo-volta', () => click('#modelBtn'));
+await run('modelo-zoom-fixo', async () => { await p.evaluate(() => setZoom(fitScale * 1.15)); await p.waitForTimeout(600); await click('#modelBtn'); }, 1200);
+await run('modelo-zoom-volta', async () => { await click('#modelBtn'); }, 1200);
+await p.evaluate(() => setZoom('fit')); await p.waitForTimeout(600);
+await run('girar-iphone', () => click('#rotateBtn'), 1500);
+await run('girar-volta', () => click('#rotateBtn'), 1500);
+await p.click('#deviceSeg [data-device="duo"]'); await p.waitForTimeout(1600);
+await run('duo-abrir', () => click('#foldBtn'), 2200);
+await run('duo-girar', () => click('#rotateBtn'), 2000);
+await run('duo-girar-volta', () => click('#rotateBtn'), 2000);
+await run('duo-fechar', () => click('#foldBtn'), 2200);
+await p.click('#deviceSeg [data-device="iphone"]'); await p.waitForTimeout(1600);
+await run('cor-acabamento', () => p.evaluate(() => document.querySelectorAll('.swatches button')[2].click()), 1200);
+await run('painel-fechar', () => key('p'), 1200);
+await run('painel-abrir', () => key('p'), 1200);
+await run('zoom-mais', () => key('+'), 900);
+await run('zoom-ajustar', () => key('0'), 900);
+await run('modo-escuro', () => p.evaluate(() => document.querySelector('#darkTog').click()), 1200);
+await run('modo-claro', () => p.evaluate(() => document.querySelector('#darkTog').click()), 1200);
+await run('atalhos-abrir', () => key('?'), 800);
+await run('atalhos-fechar', () => key('Escape'), 800);
+await run('aviso', () => p.evaluate(() => note('Teste de aviso', 1200)), 2000);
+await run('lupa', async () => { await key('l'); const r = await p.locator('.dev iframe').boundingBox(); await p.mouse.move(r.x + 100, r.y + 200); await p.mouse.move(r.x + 250, r.y + 400, { steps: 12 }); }, 1000);
+await key('l'); await p.waitForTimeout(400);
+await run('comparar', () => key('c'), 2000);
+await key('c'); await p.waitForTimeout(1800);
+await run('apresentar', () => p.evaluate(() => present(true, false)), 1500);
+await p.evaluate(() => present(false)); await p.waitForTimeout(800);
+await run('menu-aparelho', async () => { const b = await p.locator('#device [data-act="more"] >> visible=true').first().boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); }, 700);
+await run('menu-aparelho-fechar', () => p.mouse.click(1500, 900), 600);
+await p.click('#deviceSeg [data-device="macbook"]'); await p.waitForTimeout(1800);
+await run('menu-resolucao', () => click('#scaleBtn'), 600);
+await run('menu-resolucao-fechar', () => p.mouse.click(1500, 900), 600);
+await p.click('#deviceSeg [data-device="iphone"]'); await p.waitForTimeout(1800);
+await key('Escape'); await p.waitForTimeout(300);
+fs.writeFileSync(`${OUT}/resultados.json`, JSON.stringify(results, null, 1));
+await b.close(); srv.close();

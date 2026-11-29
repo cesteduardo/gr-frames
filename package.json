@@ -1,32 +1,19 @@
 {
-  "name": "gr-frames",
-  "version": "3.0.0",
+  "name": "gr-frames-fonte",
+  "version": "2.5.1",
   "private": true,
   "type": "module",
-  "description": "GR Frames: veja seu site dentro de iPhone, Duo, iPad, MacBook, Mac e Android, e exporte mockups. GR Brands.",
+  "description": "Fonte legível do GR Frames. O build grava app.min.js e style.min.css em ../GRB/frames.",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview --port 4747",
-    "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run && playwright test",
-    "test:unit": "vitest run",
-    "test:e2e": "playwright test",
-    "pacote": "npm run build && rm -f gr-frames.zip && cd dist && zip -qr ../gr-frames.zip ."
+    "build": "node tools/build.mjs",
+    "test": "node tests/run.mjs app",
+    "medir": "node tools/anim.mjs app",
+    "app": "rsync -a --delete ../GRB/frames/ app/"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
-    "@sveltejs/vite-plugin-svelte": "^7.3.2",
-    "@types/node": "^22.20.7",
-    "svelte": "^5.59.2",
-    "svelte-check": "^4.7.0",
-    "three": "^0.180.0",
-    "typescript": "^5.9.3",
-    "vite": "^8.4.0",
-    "vitest": "^5.1.2"
-  },
-  "dependencies": {
-    "mediabunny": "^1.66.5",
-    "modern-screenshot": "^4.7.0"
+    "esbuild": "^0.25.0",
+    "playwright": "1.48.2",
+    "prettier": "^3.0.0",
+    "three": "^0.187.0"
   }
 }
