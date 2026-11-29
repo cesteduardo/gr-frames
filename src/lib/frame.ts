@@ -120,9 +120,15 @@ export function styleFrame(doc: Document, h: Pick<FrameHooks, 'touch' | 'hideScr
     el.id = STYLE_ID;
     host.appendChild(el);
   }
-  el.textContent =
+  el.textContent = frameCss(h);
+}
+
+/** CSS de aparelho: sem barra de rolagem e cursor de toque nos celulares */
+export function frameCss(h: Pick<FrameHooks, 'touch' | 'hideScrollbars'>): string {
+  return (
     (h.hideScrollbars ? 'html{scrollbar-width:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none}' : '') +
-    (h.touch ? `html,html *{cursor:${TOUCH_CURSOR}!important}` : '');
+    (h.touch ? `html,html *{cursor:${TOUCH_CURSOR}!important}` : '')
+  );
 }
 
 const HOOKED = new WeakSet<Document>();

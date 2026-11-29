@@ -9,10 +9,12 @@ import { pathInSite, resetTouched, serve, siteUrl, startServer, touchedFiles, un
 import { listRecents, reopen, saveRecent, updateRecentPage, type Recent } from './recents';
 import { loadSample } from './sample';
 import { hostOf, toUrl } from './address';
+import { loadBgImage } from './bgimage';
 
 export const canPickLive = () => typeof (window as any).showDirectoryPicker === 'function';
 
 export async function init() {
+  loadBgImage();
   const ok = await startServer();
   app.serverReady = ok;
   app.serverChecked = true;

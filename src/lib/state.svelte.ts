@@ -5,7 +5,8 @@ import { DEVICES, resolve, type DeviceId, type Spec } from './devices';
 import type { Project } from './project';
 import type { Recent } from './recents';
 
-export type Background = 'transparent' | 'light' | 'dark' | 'studio' | 'color';
+export type Background = 'transparent' | 'light' | 'dark' | 'studio' | 'color' | 'image';
+export type VideoSeconds = 8 | 15 | 30 | 60;
 export type Format = 'png' | 'jpeg' | 'webp';
 export type ExportSize = 'device' | 'feed' | 'story' | 'square' | 'wide' | 'page';
 export type Theme = 'system' | 'light' | 'dark';
@@ -22,7 +23,7 @@ export interface Prefs {
   glare: boolean;
   theme: Theme;
   sidebar: boolean;
-  exp: { bg: Background; color: string; scale: 1 | 2 | 3; format: Format; size: ExportSize; watermark: boolean };
+  exp: { bg: Background; color: string; scale: 1 | 2 | 3; format: Format; size: ExportSize; watermark: boolean; seconds: VideoSeconds };
   /** aparelhos da composição: "iphone:pro" */
   group: string[];
 }
@@ -39,7 +40,7 @@ const DEFAULTS: Prefs = {
   glare: true,
   theme: 'system',
   sidebar: true,
-  exp: { bg: 'transparent', color: '#e9e4dc', scale: 2, format: 'png', size: 'device', watermark: false },
+  exp: { bg: 'transparent', color: '#e9e4dc', scale: 2, format: 'png', size: 'device', watermark: false, seconds: 15 },
   group: ['macbook:pro', 'ipad:mini', 'iphone:pro'],
 };
 
@@ -109,6 +110,11 @@ class AppState {
   dropping = $state(false);
   busy = $state('');
   exporting = $state(false);
+  /** miniatura da imagem de fundo (endereço blob:), se houver */
+  bgThumb = $state('');
+  /** vídeo sendo gerado: de 0 a 1, ou -1 quando parado */
+  recording = $state(-1);
+  recordLabel = $state('');
   dialog: '' | 'about' | 'keys' | 'group' = $state('');
   systemDark = $state(typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches);
   folding = $state(false);

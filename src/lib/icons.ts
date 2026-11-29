@@ -42,6 +42,7 @@ export const ICONS = {
   trash: '<path d="M4 5.5h12M8 5.5V4h4v1.5M5.5 5.5l.8 10.5c0 .6.5 1 1 1h5.4c.5 0 1-.4 1-1l.8-10.5"/>',
   search: '<circle cx="8.5" cy="8.5" r="5.5"/><path d="M12.6 12.6 17 17"/>',
   fullscreen: '<path d="M3 7.5V3h4.5M17 12.5V17h-4.5M12.5 3H17v4.5M7.5 17H3v-4.5"/>',
+  video: '<rect x="2.5" y="5" width="11" height="10" rx="2"/><path d="m13.5 9 4-2.5v7l-4-2.5"/>',
   scroll: '<rect x="6" y="2.5" width="8" height="15" rx="4"/><path d="M10 6v3"/>',
 } as const;
 

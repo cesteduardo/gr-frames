@@ -503,6 +503,19 @@
   .device:global(.capturing) .deck,
   .device:global(.capturing) .foot { box-shadow: none; }
   .window:global(.capturing) .body { box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.14); }
+  /* no vídeo, a camada de cima é só o que está na tela (barras, ilha, reflexo):
+     o corpo fica na camada de baixo e a página entra no meio */
+  .device:global(.capturing-video) .body,
+  .device:global(.capturing-video) .deck,
+  .device:global(.capturing-video) .stand,
+  .device:global(.capturing-video) .hinge,
+  .device:global(.capturing-video) .lens { visibility: hidden !important; }
+  .device:global(.capturing-video) .screen,
+  .device:global(.capturing-video) .site { background-color: transparent !important; background-image: none !important; }
+  /* durante qualquer captura, nada em transição: uma transição em andamento vence
+     até o !important, e a foto sairia com a cor antiga */
+  .device:global(.capturing) *,
+  .device:global(.capturing) { transition: none !important; }
 
   /* dobra do Duo: a metade direita da base some e a tampa gira na dobradiça */
   .leafing .body { clip-path: inset(-60px 50% -60px -60px); }

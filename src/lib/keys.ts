@@ -4,6 +4,8 @@ import { cycleModel, cycleTheme, deviceByKey, rotate, setDevice, setLayout, togg
 import { reload } from './actions';
 import { exportImage } from './export';
 import { startPresenting, toggleAutoscroll } from './present';
+import { recordVideo } from './video';
+import { exportClientFile } from './handoff';
 
 export const SHORTCUTS: [string, string][] = [
   ['1 a 7', 'iPhone, Duo, iPad mini, MacBook, Mac, Android, Tela livre'],
@@ -11,6 +13,8 @@ export const SHORTCUTS: [string, string][] = [
   ['G', 'Girar: em pé ou deitado'],
   ['O', 'Abrir ou fechar o iPhone Duo'],
   ['E', 'Salvar a imagem'],
+  ['V', 'Gerar o vídeo da página rolando (Esc cancela)'],
+  ['H', 'Arquivo .html para o cliente'],
   ['F', 'Apresentar em tela cheia (Esc sai)'],
   ['S', 'Rolagem automática, na apresentação'],
   ['C', 'Comparar iPhone e MacBook'],
@@ -51,6 +55,8 @@ export function handleKey(e: KeyboardEvent) {
       case 'o': if (prefs.device === 'duo') toggleFold(); break;
       case 'e': exportImage(); break;
       case 'f': startPresenting(); break;
+      case 'v': recordVideo(); break;
+      case 'h': exportClientFile(); break;
       case 's': if (app.presenting) toggleAutoscroll(); else done = false; break;
       case 'c': setLayout('compare'); break;
       case 'k': setLayout('group'); break;

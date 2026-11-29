@@ -21,23 +21,69 @@ export interface Recent {
   bytes: number;
 }
 
-/* Versão 2: a 2.x usava o mesmo banco ("grframes", versão 1) com as tabelas
-   "meta" e "data", num formato que a 3.0 não lê. Subir a versão faz o navegador
-   chamar a migração: cria "recents" e apaga as cópias antigas (liberando espaço). */
-const DB_VERSION = 2;
+/* Versões do banco (o navegador chama a migração quando o número sobe):
+   2: a 2.x usava o mesmo banco ("grframes", versão 1) com as tabelas "meta" e
+      "data", num formato que a 3.0 não lê. A migração cria "recents" e apaga as
+      cópias antigas, liberando espaço.
+   3: tabela "files", para a imagem de fundo da exportação. */
+const DB_VERSION = 3;
+const FILES = 'files';
 
+/* Uma conexão só, reaproveitada. Se outra aba (com uma versão mais nova do app)
+   precisar migrar o banco, esta conexão se fecha para não bloquear. */
+let conn: Promise<IDBDatabase> | null = null;
 function db(): Promise<IDBDatabase> {
+  conn ??= open().catch((err) => {
+    conn = null;
+    throw err;
+  });
+  return conn;
+}
+
+function open(): Promise<IDBDatabase> {
   return new Promise((ok, fail) => {
     const req = indexedDB.open(DB, DB_VERSION);
+    req.onsuccess = () => {
+      const d = req.result;
+      d.onversionchange = () => {
+        d.close();
+        conn = null;
+      };
+      ok(d);
+    };
     req.onupgradeneeded = () => {
       const d = req.result;
       for (const old of ['meta', 'data']) if (d.objectStoreNames.contains(old)) d.deleteObjectStore(old);
       if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'key' });
+      if (!d.objectStoreNames.contains(FILES)) d.createObjectStore(FILES);
     };
-    req.onblocked = () => fail(new Error('banco ocupado por outra aba'));
-    req.onsuccess = () => ok(req.result);
+    // "blocked": outra aba ainda usa a versão antiga; a abertura conclui quando ela fechar
     req.onerror = () => fail(req.error);
   });
+}
+
+/** arquivos soltos guardados no navegador (ex.: a imagem de fundo) */
+export async function putFile(key: string, blob: Blob | null): Promise<void> {
+  const d = await db();
+  await new Promise<void>((ok, fail) => {
+    const t = d.transaction(FILES, 'readwrite');
+    blob ? t.objectStore(FILES).put(blob, key) : t.objectStore(FILES).delete(key);
+    t.oncomplete = () => ok();
+    t.onerror = () => fail(t.error);
+  });
+}
+
+export async function getFile(key: string): Promise<Blob | null> {
+  try {
+    const d = await db();
+    return await new Promise((ok, fail) => {
+      const r = d.transaction(FILES, 'readonly').objectStore(FILES).get(key);
+      r.onsuccess = () => ok((r.result as Blob) ?? null);
+      r.onerror = () => fail(r.error);
+    });
+  } catch {
+    return null;
+  }
 }
 
 async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {

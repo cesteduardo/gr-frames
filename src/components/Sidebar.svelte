@@ -7,6 +7,9 @@
   } from '../lib/actions';
   import { removeRecent, listRecents, recentKey } from '../lib/recents';
   import { exportImage, SIZES, BACKGROUNDS } from '../lib/export';
+  import { recordVideo } from '../lib/video';
+  import { exportClientFile } from '../lib/handoff';
+  import { setBgImage } from '../lib/bgimage';
   import { startPresenting } from '../lib/present';
   import { setLayout } from '../lib/controls';
   import { DEVICES } from '../lib/devices';
@@ -18,6 +21,18 @@
   let dirInput: HTMLInputElement;
   let refreshInput: HTMLInputElement;
   let colorInput: HTMLInputElement;
+  let imageInput: HTMLInputElement;
+  let videoBtn: HTMLButtonElement | undefined = $state();
+  let videoOpen = $state(false);
+  let presentBtn: HTMLButtonElement | undefined = $state();
+  let presentOpen = $state(false);
+  const SECONDS = [8, 15, 30, 60] as const;
+
+  function pickBg(id: (typeof BACKGROUNDS)[number]['id']) {
+    if (id === 'color' && prefs.exp.bg === 'color') return colorInput.click();
+    if (id === 'image' && (prefs.exp.bg === 'image' || !app.bgThumb)) return imageInput.click();
+    prefs.exp.bg = id;
+  }
   let address = $state('');
   let filter = $state('');
   let groupBtn: HTMLButtonElement | undefined = $state();
@@ -151,14 +166,19 @@
             class="bg"
             class:on={prefs.exp.bg === b.id}
             {disabled}
-            title={disabled ? 'JPG não tem transparência' : b.label}
-            onclick={() => (b.id === 'color' && prefs.exp.bg === 'color' ? colorInput.click() : (prefs.exp.bg = b.id))}
+            title={disabled ? 'JPG não tem transparência' : b.title}
+            data-bg={b.id}
+            onclick={() => pickBg(b.id)}
           >
-            <i class="chip {b.id}" style={b.id === 'color' ? `background:${prefs.exp.color}` : ''}></i>
+            <i
+              class="chip {b.id}"
+              style={b.id === 'color' ? `background:${prefs.exp.color}` : b.id === 'image' && app.bgThumb ? `background-image:url(${app.bgThumb})` : ''}
+            ></i>
             <span>{b.label}</span>
           </button>
         {/each}
         <input bind:this={colorInput} class="sr" type="color" bind:value={prefs.exp.color} tabindex="-1" aria-label="Cor do fundo" />
+        <input bind:this={imageInput} class="sr" type="file" accept="image/*" tabindex="-1" aria-label="Imagem do fundo" onchange={(e) => { setBgImage(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       </div>
       <div class="row2">
         <label class="sel">
@@ -195,12 +215,40 @@
       </button>
       <div class="tiles">
         <button class="tile" class:on={app.layout === 'group'} type="button" bind:this={groupBtn} onclick={() => (groupOpen = !groupOpen)} aria-haspopup="dialog">
-          <Icon name="layers" /><span>Composição</span><small>em escala real</small>
+          <Icon name="layers" /><span>Composição</span><small>escala real</small>
         </button>
-        <button class="tile" type="button" onclick={startPresenting}>
-          <Icon name="play" /><span>Apresentar</span><small>tela cheia · F</small>
+        <button class="tile" class:busy={app.recording >= 0} type="button" bind:this={videoBtn} onclick={() => (videoOpen = !videoOpen)} aria-haspopup="dialog" data-act="video">
+          <Icon name="video" /><span>Vídeo</span><small>{app.recording >= 0 ? Math.round(app.recording * 100) + '%' : prefs.exp.seconds + ' s rolando'}</small>
+          {#if app.recording >= 0}<i class="bar" style="transform:scaleX({app.recording})"></i>{/if}
+        </button>
+        <button class="tile" type="button" bind:this={presentBtn} onclick={() => (presentOpen = !presentOpen)} aria-haspopup="menu" data-act="present">
+          <Icon name="play" /><span>Apresentar</span><small>tela ou arquivo</small>
         </button>
       </div>
+      <Popover anchor={videoBtn} bind:open={videoOpen} label="Vídeo" width={264}>
+        <div class="hd">Vídeo da página rolando</div>
+        <div class="vrow">
+          <div class="mini" role="radiogroup" aria-label="Duração">
+            {#each SECONDS as sec}
+              <button type="button" role="radio" aria-checked={prefs.exp.seconds === sec} class:on={prefs.exp.seconds === sec} onclick={() => (prefs.exp.seconds = sec)}>{sec} s</button>
+            {/each}
+          </div>
+        </div>
+        <p class="vnote">A página inteira desce devagar dentro do aparelho, no tamanho e no fundo escolhidos acima. Sai em MP4 (WebM onde não houver MP4). Esc cancela.</p>
+        <div class="gfoot">
+          <button class="btn sm primary" type="button" disabled={app.recording >= 0 || !p} onclick={() => { videoOpen = false; recordVideo(); }} data-act="record">
+            <Icon name="video" size={16} />{app.recording >= 0 ? 'Gerando…' : 'Gerar vídeo'}<kbd>V</kbd>
+          </button>
+        </div>
+      </Popover>
+      <Popover anchor={presentBtn} bind:open={presentOpen} label="Apresentar" width={280}>
+        <button type="button" class="opt two" onclick={() => { presentOpen = false; startPresenting(); }}>
+          <Icon name="fullscreen" size={18} /><span><b>Tela cheia, aqui</b><small>Só o aparelho, com rolagem automática (S)</small></span><kbd>F</kbd>
+        </button>
+        <button type="button" class="opt two" disabled={!p} onclick={() => { presentOpen = false; exportClientFile(); }} data-act="handoff">
+          <Icon name="download" size={18} /><span><b>Arquivo para o cliente</b><small>Um .html com o aparelho e o site navegável</small></span><kbd>H</kbd>
+        </button>
+      </Popover>
       <Popover anchor={groupBtn} bind:open={groupOpen} label="Aparelhos da composição" width={260}>
         <div class="hd">Aparelhos da composição</div>
         {#each ALL_REFS as r}
@@ -324,7 +372,7 @@
   .url input:focus { box-shadow: var(--focus); }
   .url .btn { height: 34px; }
 
-  .bgs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 3px; border-radius: 11px; background: var(--raise); }
+  .bgs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 3px; border-radius: 11px; background: var(--raise); }
   .bg { display: grid; justify-items: center; gap: 4px; padding: 7px 0 5px; border-radius: 8px; font-size: 10.5px; color: var(--text-2); }
   .bg:hover:not(:disabled) { color: var(--text); }
   .bg.on { background: var(--raise-on); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
@@ -333,6 +381,7 @@
   .chip.light { background: #f5f5f7; }
   .chip.dark { background: #111113; }
   .chip.studio { background: radial-gradient(circle at 50% 35%, #fff, #c9c9d0); }
+  .chip.image { background: linear-gradient(135deg, #f6c177, #d76b5e 50%, #6a6fd1) center / cover; }
   .row2 { display: flex; gap: 6px; margin-top: 8px; align-items: center; }
   .lbl2 { flex: 1; color: var(--text-2); padding-left: 4px; }
   .sel { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
@@ -351,10 +400,22 @@
   .switch input:focus-visible + i { box-shadow: var(--focus); }
   .wide { width: 100%; height: 38px; border-radius: 11px; }
   .wide kbd { margin-left: 4px; background: rgba(255, 255, 255, 0.16); color: inherit; border-color: transparent; opacity: 0.8; }
-  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
   .tile { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border-radius: 11px; background: var(--raise); color: var(--text); }
   .tile:hover { background: var(--raise-hover); }
   .tile.on { background: var(--raise-on); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+  .tile { position: relative; overflow: hidden; }
+  .tile small { font-variant-numeric: tabular-nums; }
+  .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); transform-origin: 0 50%; transition: transform 0.2s linear; }
+  .vrow { padding: 4px 6px; }
+  .vrow .mini { width: 100%; }
+  .vrow .mini button { flex: 1; }
+  .vnote { margin: 6px 10px 8px; color: var(--text-2); font-size: 12px; line-height: 1.45; }
+  :global(.opt.two) { align-items: flex-start; }
+  :global(.opt.two span) { display: grid; gap: 2px; flex: 1; }
+  :global(.opt.two small) { margin: 0 !important; color: var(--text-3); font-size: 11.5px; }
+  :global(.opt.two kbd) { margin-left: auto; }
+  :global(.opt:disabled) { opacity: 0.45; }
   .tile span { font-weight: 500; }
   .tile small { color: var(--text-3); font-size: 11px; }
   :global(.opt.check) { cursor: pointer; }
