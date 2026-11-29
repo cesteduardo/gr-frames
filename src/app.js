@@ -189,24 +189,28 @@ const DEVICES = {
           b1: "#a3a3a0",
           b2: "#f4f4f2",
           b3: "#cfcfcc",
+          photo: "assets/frames/iphone-silver.webp",
         },
         Black: {
           swatch: "#1d1d1f",
           b1: "#0e0e0f",
           b2: "#3c3c3f",
           b3: "#232325",
+          photo: "assets/frames/iphone-black.webp",
         },
         Glacier: {
           swatch: "#97a4b5",
           b1: "#66748a",
           b2: "#c7d1dd",
           b3: "#93a0b1",
+          photo: "assets/frames/iphone-glacier.webp",
         },
         Burgundy: {
           swatch: "#5e2a33",
           b1: "#3a161d",
           b2: "#8f5560",
           b3: "#5e2c35",
+          photo: "assets/frames/iphone-burgundy.webp",
         },
         // cores do iPhone 17 Pro, pedidas para o 18 (22/11/2026); tons da foto
         // oficial "color lineup" do Newsroom, alumínio da borda e do platô
@@ -215,12 +219,14 @@ const DEVICES = {
           b1: "#86321a",
           b2: "#fdc58c",
           b3: "#d77744",
+          photo: "assets/frames/iphone-cosmic-orange.webp",
         },
         "Deep Blue": {
           swatch: "#3c4356",
           b1: "#151924",
           b2: "#747d9c",
           b3: "#303548",
+          photo: "assets/frames/iphone-deep-blue.webp",
         },
       },
     },
@@ -483,7 +489,10 @@ function finishVars(e, t) {
     };
   if (t.neo) return neoVars(t.swatch);
   const a = {};
-  for (const n of Object.keys(t)) n !== "swatch" && (a["--" + n] = t[n]);
+  for (const n of Object.keys(t))
+    n === "photo"
+      ? (a["--photo"] = `url("${t[n]}")`)
+      : n !== "swatch" && (a["--" + n] = t[n]);
   return (
     (a["--sheen"] = hexDark(t.swatch)
       ? "rgba(205,222,255,.34)"
@@ -547,6 +556,7 @@ const macMenuRight = () =>
         <button class="circ" data-act="more" title="Mais">${I.more}</button>
       </div>`,
   phone = (e) => `<div class="${e} unit"><div class="ip-body">
+    <i class="ip-photo" aria-hidden="true"></i>
     <i class="ip-btn l ip-action"></i><i class="ip-btn l ip-volup"></i><i class="ip-btn l ip-voldn"></i>
     <i class="ip-btn r ip-power"></i>
     <div class="ip-band"><i class="ip-btn r ip-cam"></i><div class="ip-bezel"><i class="ip-ear"></i><div class="screen ip-screen"><div class="scr-in">
@@ -6353,7 +6363,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.5.1",
+const APP_VERSION = "2.6.0",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},

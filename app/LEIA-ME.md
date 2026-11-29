@@ -140,3 +140,8 @@ estiver com o app aberto vê o aviso "Nova versão disponível".
 `1` a `7` aparelhos · `E` salvar PNG · `F` apresentar · `S` rolagem automática ·
 `C` comparar iPhone e MacBook · `L` lupa · `T` só a tela · `0` ajustar ·
 `+` `−` zoom · `R` recarregar · `P` painel · `?` lista de atalhos
+
+## Créditos
+
+Os modelos 3D usados nas molduras são de outros autores, sob licença CC BY 4.0:
+veja `CREDITOS.md`. Envie esse arquivo junto com o app.

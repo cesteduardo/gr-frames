@@ -6503,3 +6503,37 @@ body.d3-on .readout {
     animation-duration: 2.4s;
   }
 }
+/* 2.6: iPhone com o corpo fotografado do modelo 3D (tools/render, CC BY).
+   A foto fica dentro do .ip-body, atrás da tela: gira (deitado) e amplia
+   (Pro Max) junto com ele. A tela, a ilha, as barras e o reflexo continuam
+   os de sempre; do corpo desenhado fica só a sombra. Medidas: a tela da foto
+   (1205 × 2612 px, em 67,56) cai exatamente na .ip-screen (402 × 874, em 17,17). */
+.ip-photo {
+  position: absolute;
+  left: -5.352px;
+  top: -1.738px;
+  width: 446.7px;
+  height: 911.48px;
+  background: var(--photo) center / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: 0;
+}
+.iphone .ip-band {
+  background: none;
+  box-shadow: var(--studio);
+  z-index: 1;
+}
+.iphone .ip-band:before,
+.iphone .ip-band:after,
+.exporting .iphone .ip-band:after {
+  display: none;
+}
+.iphone .ip-bezel {
+  background: none !important;
+}
+.iphone .ip-btn,
+.iphone .ant,
+.iphone .ip-rim,
+.iphone .ip-ear {
+  display: none;
+}

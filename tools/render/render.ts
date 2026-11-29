@@ -17,6 +17,8 @@ export interface Job {
   hide?: string[];
   /** materiais pintados com a cor do acabamento */
   tint?: { materials: string[]; color: string; strength?: number };
+  /** várias pinturas (ex.: aro na cor do acabamento e antenas num tom mais escuro) */
+  tints?: { materials: string[]; color: string; strength?: number; roughness?: number; metalness?: number }[];
   /** altura da saída, em pixels */
   height: number;
   hdri?: string;
@@ -26,6 +28,8 @@ export interface Job {
   /** gira a luz de estúdio em torno do aparelho (graus) */
   envRotate?: number;
   envIntensity?: number;
+  /** formato da moldura: png (padrão) ou webp (menor, com transparência) */
+  format?: 'png' | 'webp';
 }
 
 export interface Result {
@@ -97,7 +101,7 @@ function standUp(root: THREE.Object3D, screens: THREE.Mesh[], portrait: boolean)
   }
 }
 
-function tintMaterials(root: THREE.Object3D, t: NonNullable<Job['tint']>) {
+function tintMaterials(root: THREE.Object3D, t: NonNullable<Job['tint']> & { roughness?: number }) {
   const target = new THREE.Color(t.color);
   let hit = 0;
   root.traverse((o) => {
@@ -111,6 +115,9 @@ function tintMaterials(root: THREE.Object3D, t: NonNullable<Job['tint']>) {
       if (mat.map && (t.strength ?? 1) >= 1) {
         mat.color = target.clone();
       }
+      const tt = t as { roughness?: number; metalness?: number };
+      if (tt.roughness !== undefined) mat.roughness = tt.roughness;
+      if (tt.metalness !== undefined) mat.metalness = tt.metalness;
       mat.needsUpdate = true;
     }
   });
@@ -169,6 +176,7 @@ export async function render(job: Job): Promise<Result> {
     root.updateMatrixWorld(true);
   }
   if (job.tint) tintMaterials(root, job.tint);
+  for (const t of job.tints ?? []) tintMaterials(root, t);
 
   // câmera ortográfica de frente, justa no aparelho
   const box = worldBox([root]);
@@ -229,15 +237,15 @@ export async function render(job: Job): Promise<Result> {
       mask.data[i + 3] = Math.round(255 * m);
       mask.data[i] = mask.data[i + 1] = mask.data[i + 2] = 255;
     }
-  const toUrl = (img: ImageData) => {
+  const toUrl = (img: ImageData, webp = false) => {
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
     c.getContext('2d')!.putImageData(img, 0, 0);
-    return c.toDataURL('image/png');
+    return webp ? c.toDataURL('image/webp', 0.9) : c.toDataURL('image/png');
   };
   renderer.dispose();
-  return { frame: toUrl(beauty), mask: toUrl(mask), rect: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, size: { w: W, h: H }, info: [...info] };
+  return { frame: toUrl(beauty, job.format === 'webp'), mask: toUrl(mask), rect: { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, size: { w: W, h: H }, info: [...info] };
 }
 
 (window as any).grfRender = render;
