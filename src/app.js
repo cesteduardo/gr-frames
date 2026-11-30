@@ -6938,6 +6938,15 @@ function presentMenu(e) {
     placeMenu(t, e));
 }
 $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
+// palco em WebGPU: luz de estúdio atrás dos aparelhos (?palco=css desliga;
+// ?palco=gpu liga mesmo com a placa em modo software, para teste)
+"gpu" in navigator &&
+  !/[?&]palco=css\b/.test(location.search) &&
+  window.addEventListener("load", () =>
+    import("./assets/palco.js")
+      .then((m) => m.start({ force: /[?&]palco=gpu\b/.test(location.search) }))
+      .catch((e) => console.warn("palco", e)),
+  );
 // percurso roteirizado de 60 s, para medir quadros e GPU (abra com ?percurso)
 /[?&]percurso\b/.test(location.search) &&
   window.addEventListener("load", () =>

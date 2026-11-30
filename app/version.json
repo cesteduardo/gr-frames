@@ -10,6 +10,7 @@
     "As faixas de antena acompanham a cor do aro, num tom um pouco mais escuro, como no aparelho.",
     "Giro e troca mais leves: a sombra do iPhone agora vem pronta numa imagem, em vez de ser recalculada a cada quadro da animação (o giro ficou cerca de duas vezes mais rápido de desenhar).",
     "Na troca de aparelho, o atual fica aceso até o site do novo carregar, e os dois se cruzam sem deixar o palco vazio.",
+    "Palco em WebGPU: com placa de vídeo, o fundo é desenhado na GPU, igual ao de antes e sem degraus no gradiente, com uma luz de estúdio suave atrás do aparelho e uma sombra de contato rente à base, que acompanham a troca, o giro, o zoom e o arrasto. Sem WebGPU, fica o fundo de sempre.",
     "Modelo 3D do iPhone 17 Pro, de mesmas medidas do 18 Pro, por Ranguel (Sketchfab, licença CC BY 4.0); luz de estúdio do Poly Haven (CC0). Créditos completos em CREDITOS.md."
    ]
   },

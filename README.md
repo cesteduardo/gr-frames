@@ -8,8 +8,8 @@ Desenvolvido por GR Brands.
 
 ## Pastas
 
-- `src/`: fonte legível (`app.js`, `style.css`, `liquid-glass.js`).
-- `tests/`: 25 testes no Chromium, pelo Playwright.
+- `src/`: fonte legível (`app.js`, `style.css`, `liquid-glass.js`, `palco.js`, `percurso.js`).
+- `tests/`: 27 testes no Chromium, pelo Playwright.
 - `tools/`: build, servidor local e as medições de animação.
 - `app/`: cópia do app pronto, igual ao que está publicado.
 
@@ -31,6 +31,16 @@ Sem o Chromium do Playwright instalado, use um que já exista:
 A publicação é pelo `npx wrangler deploy` dentro de `GRB/`. Sem a pasta `GRB/`
 ao lado, o build grava direto em `app/`.
 
+## Palco em WebGPU
+
+Com WebGPU e uma placa de vídeo de verdade, o fundo do palco é desenhado na GPU
+(`src/palco.js`): o mesmo fundo do CSS, sem degraus no gradiente, com uma luz de
+estúdio suave atrás do aparelho e uma sombra de contato rente à base, que
+acompanham troca, giro, zoom e arrasto. Os aparelhos continuam no HTML, intactos.
+Desenha só quando algo muda. Sem WebGPU, ou com a placa em modo software, fica o
+fundo do CSS. Para comparar: `?palco=css` desliga; `?palco=gpu` liga mesmo em
+modo software.
+
 ## Percurso de desempenho (60 s)
 
 Abra o app com `?percurso` no fim do endereço (por exemplo
@@ -43,6 +53,11 @@ em WebGPU), com botões para copiar e baixar o relatório. Rode em tela cheia
 ```sh
 node tools/percurso.mjs app relatorio.json
 ```
+
+Sem placa de vídeo (servidor, CI), o palco em WebGPU só liga com Vulkan em
+software e um X virtual:
+`CHROMIUM_GL=vulkan PALCO=gpu HEADLESS=0 xvfb-run -a node tools/percurso.mjs app`.
+Nesse modo os tempos servem só para comparar versões.
 
 Os relatórios ficam em `docs/desempenho/`.
 

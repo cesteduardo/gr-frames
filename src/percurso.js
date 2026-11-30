@@ -187,6 +187,7 @@ export async function run() {
     }).observe({ type: "long-animation-frame", buffered: false });
   } catch {}
   const marks = [];
+  window.grfMeasureGpu = true; // o palco em WebGPU passa a medir o próprio tempo de GPU
   const t0 = performance.now();
   running = true;
   requestAnimationFrame(tick);
@@ -196,6 +197,7 @@ export async function run() {
     marks.push({ step: name, at, frames: n - from });
   }
   running = false;
+  window.grfMeasureGpu = false;
   if (isMax()) click("#modelBtn");
   return report(marks, t0);
 }

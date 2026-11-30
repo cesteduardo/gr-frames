@@ -11,10 +11,14 @@ const dir = path.resolve(process.argv[2] || 'app');
 const outFile = process.argv[3] || 'percurso.json';
 const port = 4860;
 const srv = await serve(dir, port);
-const sw = process.env.CHROMIUM_GL === 'swiftshader';
+// CHROMIUM_GL=swiftshader: GL em software; =vulkan: Vulkan em software, que dá WebGPU
+// com tela (use com PALCO=gpu e um X virtual: xvfb-run, HEADLESS=0)
+const gl = process.env.CHROMIUM_GL;
+const sw = gl === 'swiftshader';
+const vk = gl === 'vulkan';
 const browser = await chromium.launch({
-  headless: true,
-  args: ['--enable-unsafe-webgpu', ...(sw ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist']), '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
+  headless: process.env.HEADLESS !== '0',
+  args: ['--enable-unsafe-webgpu', ...(vk ? ['--enable-features=Vulkan', '--use-vulkan=swiftshader', '--enable-unsafe-swiftshader'] : sw ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist']), '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
 });
 const page = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
@@ -23,7 +27,7 @@ const errors = [];
 if (process.env.EXP_CSS)
   await page.addInitScript((css) => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); }), process.env.EXP_CSS);
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(`http://localhost:${port}/?percurso`, { waitUntil: 'networkidle' });
+await page.goto(`http://localhost:${port}/?percurso${process.env.PALCO ? '&palco=' + process.env.PALCO : ''}`, { waitUntil: 'networkidle' });
 await page.waitForFunction(() => window.grfPercurso?.done, null, { timeout: 180000, polling: 1000 });
 const res = await page.evaluate(() => window.grfPercurso.result);
 res.errors = errors;

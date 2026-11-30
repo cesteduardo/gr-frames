@@ -6560,3 +6560,17 @@ body.d3-on .readout {
 .iphone .ip-ear {
   display: none;
 }
+
+/* palco em WebGPU (src/palco.js): a tela de fundo substitui o fundo do CSS
+   depois que o primeiro quadro está pronto; sem WebGPU, nada muda */
+#palco {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+html.gpu-stage body {
+  background: none;
+}
