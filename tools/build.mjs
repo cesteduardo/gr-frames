@@ -17,6 +17,9 @@ const minJs = (await esbuild.transform(js, { ...opts, loader: 'js' })).code;
 const minCss = (await esbuild.transform(fs.readFileSync(path.join(root, 'src/style.css'), 'utf8'), { ...opts, loader: 'css' })).code;
 fs.writeFileSync(path.join(out, 'app.min.js'), `/* GR Frames ${version} · GR Brands */\n` + minJs);
 fs.writeFileSync(path.join(out, 'style.min.css'), minCss);
+// os ?v= do index.html acompanham a versão (cache de navegador e de CDN)
+const html = path.join(out, 'index.html');
+fs.writeFileSync(html, fs.readFileSync(html, 'utf8').replace(/\?v=[\d.]+/g, `?v=${version}`));
 // percurso roteirizado (?percurso): módulo à parte, carregado só quando pedido
 fs.writeFileSync(path.join(out, 'assets/percurso.js'), (await esbuild.transform(fs.readFileSync(path.join(root, 'src/percurso.js'), 'utf8'), { ...opts, loader: 'js', format: 'esm' })).code);
 for (const f of ['liquid-glass.js']) fs.writeFileSync(path.join(out, 'assets', f), (await esbuild.transform(fs.readFileSync(path.join(root, 'src', f), 'utf8'), { ...opts, loader: 'js' })).code);

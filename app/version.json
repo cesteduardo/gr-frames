@@ -1,13 +1,15 @@
 {
  "version": "2.6.0",
- "date": "2026-11-29",
+ "date": "2026-11-30",
  "history": [
   {
    "version": "2.6.0",
-   "date": "2026-11-29",
+   "date": "2026-11-30",
    "notes": [
     "iPhone 18 Pro e Pro Max com o corpo fotografado de um modelo 3D de verdade: borda de alumínio com reflexo, vidro preto e os botões no lugar exato. A tela, a ilha e as barras continuam as de sempre, nas seis cores, em pé e deitado.",
     "As faixas de antena acompanham a cor do aro, num tom um pouco mais escuro, como no aparelho.",
+    "Giro e troca mais leves: a sombra do iPhone agora vem pronta numa imagem, em vez de ser recalculada a cada quadro da animação (o giro ficou cerca de duas vezes mais rápido de desenhar).",
+    "Na troca de aparelho, o atual fica aceso até o site do novo carregar, e os dois se cruzam sem deixar o palco vazio.",
     "Modelo 3D do iPhone 17 Pro, de mesmas medidas do 18 Pro, por Ranguel (Sketchfab, licença CC BY 4.0); luz de estúdio do Poly Haven (CC0). Créditos completos em CREDITOS.md."
    ]
   },

@@ -6509,27 +6509,28 @@ body.d3-on .readout {
    os cantos e a borda preta são os do aparelho, uniformes. A ilha do app
    aparece pelo vão da ilha. Medidas: o vão (1205 × 2612 px, em 67,56) cai exatamente na
    .ip-screen (402 × 874, em 17,17). Do corpo desenhado fica só a sombra. */
+/* foto do corpo (modelo 3D) e sombra assada, em duas camadas de fundo. A caixa
+   tem 80 px de folga em volta para a sombra caber; a foto fica por cima.
+   Antes a sombra era um filter: drop-shadow() vivo, refeito a cada quadro do
+   giro e da troca (tools/render/gerar-sombra.mjs desenha a mesma sombra). */
 .ip-photo {
   position: absolute;
-  left: -5.352px;
-  top: -1.738px;
-  width: 446.7px;
-  height: 911.48px;
-  background: var(--photo) center / 100% 100% no-repeat;
+  left: -85.352px;
+  top: -81.738px;
+  width: 606.7px;
+  height: 1071.48px;
+  background:
+    var(--photo) 80px 80px / 446.7px 911.48px no-repeat,
+    url("assets/frames/iphone-sombra.webp") 0 0 / 100% 100% no-repeat;
   pointer-events: none;
   z-index: 2;
-}
-/* a sombra nasce do contorno da própria foto (a do CSS, de cantos de 72 px,
-   aparecia como um filete escuro nas quinas) */
-.ip-photo {
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22))
-    drop-shadow(0 22px 26px rgba(0, 0, 0, 0.2));
 }
 /* deitado, o .ip-body está girado -90°: a sombra local vai para a esquerda,
    que na tela é para baixo */
 .iphone.land .ip-photo {
-  filter: drop-shadow(-1px 0 1.5px rgba(0, 0, 0, 0.22))
-    drop-shadow(-22px 0 26px rgba(0, 0, 0, 0.2));
+  background:
+    var(--photo) 80px 80px / 446.7px 911.48px no-repeat,
+    url("assets/frames/iphone-sombra-deitado.webp") 0 0 / 100% 100% no-repeat;
 }
 .iphone .ip-band {
   background: none;

@@ -2424,6 +2424,11 @@ async function crossfade(e) {
       s = t.offsetHeight / 2,
       i = t.style.transform;
     ((t.style.zIndex = "0"), (n.style.zIndex = "9"));
+    // 2.6.0: o velho fica aceso, com o site vivo, enquanto o site novo carrega
+    // (antes ele sumia no clique e o palco ficava vazio até o carregamento).
+    // Só então o velho sai, e o novo entra quando o velho já quase sumiu, para
+    // não haver dupla exposição.
+    await Promise.race([loadFrames(), wait(1200)]);
     const r = t.animate(
       [
         { opacity: 1, transform: i },
@@ -2434,9 +2439,7 @@ async function crossfade(e) {
       ],
       { duration: 200, easing: EASE_OUT, fill: "forwards" },
     );
-    // o site novo carrega enquanto o velho sai; o novo só entra quando o velho
-    // já quase sumiu, para não haver dupla exposição
-    (await Promise.all([Promise.race([loadFrames(), wait(1200)]), wait(150)]),
+    (await wait(50),
       revealNow(),
       await nextFrames(1),
       (n.style.opacity = ""));

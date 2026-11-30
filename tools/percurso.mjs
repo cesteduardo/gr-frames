@@ -19,6 +19,9 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
 const errors = [];
+// experimento: CSS a mais só neste percurso (EXP_CSS="seletor{...}"), para medir o peso de um efeito
+if (process.env.EXP_CSS)
+  await page.addInitScript((css) => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = css; document.head.append(s); }), process.env.EXP_CSS);
 page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(`http://localhost:${port}/?percurso`, { waitUntil: 'networkidle' });
 await page.waitForFunction(() => window.grfPercurso?.done, null, { timeout: 180000, polling: 1000 });
