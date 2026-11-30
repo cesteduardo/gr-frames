@@ -30,6 +30,8 @@ export interface Job {
   envIntensity?: number;
   /** formato da moldura: png (padrão) ou webp (menor, com transparência) */
   format?: 'png' | 'webp';
+  /** preenche furos fechados na tela (ilha, câmera): a ilha do app entra no lugar */
+  fillHoles?: boolean;
 }
 
 export interface Result {
@@ -221,7 +223,32 @@ export async function render(job: Job): Promise<Result> {
   for (const [o, v] of visible) o.visible = v;
   for (const [m, mat] of original) m.material = mat;
 
-  // 3. recorta a tela da foto; acha o retângulo da tela
+  // 3. furos fechados dentro da tela (a ilha, a câmera) entram no recorte: tudo o
+  //    que não se liga à borda da imagem por fora da tela vira tela. A ilha do app
+  //    aparece no lugar da do modelo.
+  if (job.fillHoles) {
+    const outside = new Uint8Array(W * H);
+    const stack: number[] = [];
+    const push = (p: number) => {
+      if (!outside[p] && mask.data[p * 4] < 128) {
+        outside[p] = 1;
+        stack.push(p);
+      }
+    };
+    for (let x = 0; x < W; x++) push(x), push((H - 1) * W + x);
+    for (let y = 0; y < H; y++) push(y * W), push(y * W + W - 1);
+    while (stack.length) {
+      const p = stack.pop()!;
+      const x = p % W;
+      if (x > 0) push(p - 1);
+      if (x < W - 1) push(p + 1);
+      if (p >= W) push(p - W);
+      if (p < W * (H - 1)) push(p + W);
+    }
+    for (let p = 0; p < W * H; p++) if (!outside[p]) mask.data[p * 4] = 255;
+  }
+
+  // 4. recorta a tela da foto; acha o retângulo da tela
   let x0 = W, y0 = H, x1 = 0, y1 = 0;
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {

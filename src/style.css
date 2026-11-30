@@ -6504,10 +6504,11 @@ body.d3-on .readout {
   }
 }
 /* 2.6: iPhone com o corpo fotografado do modelo 3D (tools/render, CC BY).
-   A foto fica dentro do .ip-body, atrás da tela: gira (deitado) e amplia
-   (Pro Max) junto com ele. A tela, a ilha, as barras e o reflexo continuam
-   os de sempre; do corpo desenhado fica só a sombra. Medidas: a tela da foto
-   (1205 × 2612 px, em 67,56) cai exatamente na .ip-screen (402 × 874, em 17,17). */
+   A foto fica dentro do .ip-body, POR CIMA da tela, e gira (deitado) e amplia
+   (Pro Max) junto com ele. O vão do vidro do modelo define o formato da tela:
+   os cantos e a borda preta são os do aparelho, uniformes. A ilha do app
+   aparece pelo vão da ilha. Medidas: o vão (1205 × 2612 px, em 67,56) cai exatamente na
+   .ip-screen (402 × 874, em 17,17). Do corpo desenhado fica só a sombra. */
 .ip-photo {
   position: absolute;
   left: -5.352px;
@@ -6516,12 +6517,27 @@ body.d3-on .readout {
   height: 911.48px;
   background: var(--photo) center / 100% 100% no-repeat;
   pointer-events: none;
-  z-index: 0;
+  z-index: 2;
+}
+/* a sombra nasce do contorno da própria foto (a do CSS, de cantos de 72 px,
+   aparecia como um filete escuro nas quinas) */
+.ip-photo {
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22))
+    drop-shadow(0 22px 26px rgba(0, 0, 0, 0.2));
+}
+/* deitado, o .ip-body está girado -90°: a sombra local vai para a esquerda,
+   que na tela é para baixo */
+.iphone.land .ip-photo {
+  filter: drop-shadow(-1px 0 1.5px rgba(0, 0, 0, 0.22))
+    drop-shadow(-22px 0 26px rgba(0, 0, 0, 0.2));
 }
 .iphone .ip-band {
   background: none;
-  box-shadow: var(--studio);
+  box-shadow: none;
   z-index: 1;
+}
+.iphone.land:before {
+  display: none;
 }
 .iphone .ip-band:before,
 .iphone .ip-band:after,
@@ -6530,6 +6546,12 @@ body.d3-on .readout {
 }
 .iphone .ip-bezel {
   background: none !important;
+}
+/* raio da tela: o vão do vidro do modelo tem curvatura contínua (sai da reta a
+   70 px e fecha na diagonal como um círculo de 63,8 px). Com 62 px a tela cobre
+   o vão inteiro e não sobra para fora do aparelho nas quinas. */
+.iphone .ip-screen {
+  border-radius: 62px;
 }
 .iphone .ip-btn,
 .iphone .ant,

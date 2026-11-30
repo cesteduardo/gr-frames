@@ -2,6 +2,8 @@
 // Antes, uma vez: tools/render/baixar.sh   Depois: node tools/render/gerar-iphone.mjs
 // O corpo vem do modelo 3D do iPhone 17 Pro (mesmas medidas e botões do 18 Pro);
 // a tela, a ilha e as barras continuam as do app (src/app.js e src/style.css).
+// A foto fica POR CIMA da tela: o vão do vidro do modelo define o formato da tela
+// (cantos e borda preta exatos); a ilha do app aparece pelo vão da ilha.
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import path from 'path';
@@ -43,6 +45,7 @@ for (const [name, color] of Object.entries(FINISHES)) {
     exposure: 1.1,
     envIntensity: 1.4,
     format: 'webp',
+    fillHoles: true, // a ilha do modelo sai; fica a do app, por baixo da foto
     tints: [
       { materials: ['Anodized_aluminum'], color },
       { materials: ['Plastic_antena'], color: antenna(color), metalness: 0.85, roughness: 0.55 },
