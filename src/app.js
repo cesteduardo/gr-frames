@@ -6332,9 +6332,11 @@ async function compareIn(e, t) {
 }
 function fitCompare() {
   if (!cmp) return;
+  // 2.6.0: medidas reais dos dois aparelhos (o MacBook tem 1842 × 1136 com a
+  // base; os 1800 × 1068 fixos de antes deixavam a base cortada na borda)
   const e = 140,
-    t = [436, 1800],
-    a = [908, 1068],
+    t = cmp.els.map((l, f) => l.offsetWidth || [436, 1842][f]),
+    a = cmp.els.map((l, f) => l.offsetHeight || [908, 1136][f]),
     n = t[0] + t[1] + e,
     o = Math.max(...a),
     s = getComputedStyle(stage),

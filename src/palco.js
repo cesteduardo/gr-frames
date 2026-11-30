@@ -91,7 +91,10 @@ const $ = (s) => document.querySelector(s);
 
 /** onde estão os aparelhos agora (lido só em eventos, nunca por quadro) */
 function readTargets() {
-  const units = devBox ? devBox.querySelectorAll(".dev.unit") : [];
+  // comparar: os dois aparelhos ficam num recipiente próprio (.compare), e o
+  // aparelho de sempre fica escondido
+  const cmp = stage.querySelector(".compare");
+  const units = cmp ? cmp.querySelectorAll(".dev") : devBox ? devBox.querySelectorAll(".dev.unit") : [];
   const off = stage.getBoundingClientRect();
   goal[0] = document.body.classList.contains("dark") ? 1 : 0;
   for (let i = 0; i < 2; i++) {
@@ -255,11 +258,11 @@ async function boot({ force = false } = {}) {
   const mo = new MutationObserver((list) => {
     for (const m of list) {
       const t = m.target;
-      if (t === document.body || t === devBox || t.classList?.contains("dev") || t.classList?.contains("compare")) return soon();
+      if (t === document.body || t === devBox || t === stage || t.id === "holder" || t.classList?.contains("dev") || t.classList?.contains("compare") || t.classList?.contains("cmp-in")) return soon();
     }
   });
   mo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
-  mo.observe(devBox, { attributes: true, childList: true, subtree: true, attributeFilter: ["class", "style"] });
+  mo.observe(stage, { attributes: true, childList: true, subtree: true, attributeFilter: ["class", "style", "hidden"] });
   // fim de animação (troca, giro, dobra): confere a posição final
   document.addEventListener("transitionend", (e) => e.target.classList?.contains("dev") && soon(), true);
   // o que mudou enquanto o palco ligava (tema, aparelho) entra agora
