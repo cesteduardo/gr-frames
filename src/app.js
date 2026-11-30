@@ -2426,20 +2426,35 @@ async function crossfade(e) {
     ((t.style.zIndex = "0"), (n.style.zIndex = "9"));
     // 2.6.0: o velho fica aceso, com o site vivo, enquanto o site novo carrega
     // (antes ele sumia no clique e o palco ficava vazio até o carregamento).
-    // Só então o velho sai, e o novo entra quando o velho já quase sumiu, para
-    // não haver dupla exposição.
+    // No clique ele recua de leve (resposta imediata, sem apagar); carregado o
+    // novo, o velho sai e o novo entra por cima, opaco em 100 ms.
+    const at = (k) => `${i} translate(${o}px,${s}px) scale(${k}) translate(${-o}px,${-s}px)`,
+      press = t.animate([{ transform: i }, { transform: at(0.985) }], {
+        duration: 160,
+        easing: EASE_OUT,
+        fill: "forwards",
+      });
     await Promise.race([loadFrames(), wait(1200)]);
+    // a cor do site (theme-color) entra antes de o novo aparecer; antes ela
+    // chegava 60 ms depois do carregamento e a barra mudava de tom na tela
+    units.forEach((u) => {
+      try {
+        applyTint(readTint(u.frame.contentDocument), u);
+      } catch {}
+    });
+    // e a transição de cor da barra (0,25 s) termina já, ainda invisível
+    n.getAnimations({ subtree: !0 }).forEach(
+      (u) => typeof CSSTransition < "u" && u instanceof CSSTransition && u.finish(),
+    );
     const r = t.animate(
       [
-        { opacity: 1, transform: i },
-        {
-          opacity: 0,
-          transform: `${i} translate(${o}px,${s}px) scale(.965) translate(${-o}px,${-s}px)`,
-        },
+        { opacity: 1, transform: at(0.985) },
+        { opacity: 0, transform: at(0.965) },
       ],
-      { duration: 200, easing: EASE_OUT, fill: "forwards" },
+      { duration: 180, easing: EASE_OUT, fill: "forwards" },
     );
-    (await wait(50),
+    press.cancel();
+    (await wait(40),
       revealNow(),
       await nextFrames(1),
       (n.style.opacity = ""));
@@ -2451,8 +2466,8 @@ async function crossfade(e) {
         { duration: 560, easing: SPRING },
       ),
       l = n.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 140,
-        easing: "linear",
+        duration: 100,
+        easing: EASE_OUT,
       });
     (await done(r), t.remove(), await done(c), await done(l), (n.style.zIndex = ""));
   } catch (a) {
@@ -6334,9 +6349,14 @@ function fitCompare() {
   if (!cmp) return;
   // 2.6.0: medidas reais dos dois aparelhos (o MacBook tem 1842 × 1136 com a
   // base; os 1800 × 1068 fixos de antes deixavam a base cortada na borda)
-  const e = 140,
-    t = cmp.els.map((l, f) => l.offsetWidth || [436, 1842][f]),
-    a = cmp.els.map((l, f) => l.offsetHeight || [908, 1136][f]),
+  // tamanho relativo real: o iPhone 18 Pro tem 71,9 mm de largura e a tampa do
+  // MacBook Pro 14″, 312,6 mm; o iPhone encolhe para a escala da tampa (antes
+  // os dois iam em 1 px por ponto e o iPhone saía 22% maior que o real)
+  const lid = cmp.els[1].querySelector(".mb-lid")?.offsetWidth || 1556,
+    ks = (lid * 71.9) / 312.6 / (cmp.els[0].offsetWidth || 436),
+    e = 140,
+    t = cmp.els.map((l, f) => (l.offsetWidth || [436, 1842][f]) * (f ? 1 : ks)),
+    a = cmp.els.map((l, f) => (l.offsetHeight || [908, 1136][f]) * (f ? 1 : ks)),
     n = t[0] + t[1] + e,
     o = Math.max(...a),
     s = getComputedStyle(stage),
@@ -6357,7 +6377,7 @@ function fitCompare() {
   }),
     (cmp.root.style.width = Math.ceil(n * c) + "px"),
     (cmp.root.style.height = Math.ceil(o * c) + "px"),
-    (cmp.els[0].style.cssText += `;position:absolute;left:0;top:${o - a[0]}px`),
+    (cmp.els[0].style.cssText += `;position:absolute;left:0;top:${o - a[0]}px;transform:scale(${ks});transform-origin:0 0`),
     (cmp.els[1].style.cssText += `;position:absolute;left:${t[0] + e}px;top:${o - a[1]}px`),
     cmp.frames.forEach((l, f) => {
       const m = l.parentElement;

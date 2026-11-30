@@ -2097,12 +2097,14 @@ body.dark .drop {
   display: flex;
   flex-direction: column;
 }
+/* 2.6.0: 32 pt de altura, a margem segura que o macOS informa no MacBook Pro
+   14″ (antes 28, e sobrava uma faixa de barra de menus embaixo do notch) */
 .mb-notch {
   position: absolute;
   top: 0;
   left: 50%;
   width: 161px;
-  height: 28px;
+  height: 32px;
   margin-left: -80.5px;
   background: #080809;
   border-radius: 0 0 10px 10px;
@@ -2112,7 +2114,7 @@ body.dark .drop {
 .mb-notch i {
   position: absolute;
   left: 50%;
-  top: 8px;
+  top: 10.5px;
   width: 11px;
   height: 11px;
   margin-left: -5.5px;

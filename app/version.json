@@ -9,7 +9,9 @@
     "iPhone 18 Pro e Pro Max com o corpo fotografado de um modelo 3D de verdade: borda de alumínio com reflexo, vidro preto e os botões no lugar exato. A tela, a ilha e as barras continuam as de sempre, nas seis cores, em pé e deitado.",
     "As faixas de antena acompanham a cor do aro, num tom um pouco mais escuro, como no aparelho.",
     "Giro e troca mais leves: a sombra do iPhone agora vem pronta numa imagem, em vez de ser recalculada a cada quadro da animação (o giro ficou cerca de duas vezes mais rápido de desenhar).",
-    "Na troca de aparelho, o atual fica aceso até o site do novo carregar, e os dois se cruzam sem deixar o palco vazio.",
+    "Na troca de aparelho, o atual recua de leve no clique e fica aceso até o site do novo carregar; o novo entra por cima já com a cor do site na barra, sem deixar o palco vazio e sem mudar de tom depois.",
+    "Comparar: o iPhone fica no tamanho real ao lado do MacBook (antes saía cerca de 22% maior) e o MacBook aparece inteiro, sem a base cortada na borda direita.",
+    "MacBook Pro: o notch tem a altura da margem segura do macOS (32 pt) e não sobra mais uma faixa da barra de menus embaixo dele.",
     "Palco em WebGPU: com placa de vídeo, o fundo é desenhado na GPU, igual ao de antes e sem degraus no gradiente, com uma luz de estúdio suave atrás do aparelho e uma sombra de contato rente à base, que acompanham a troca, o giro, o zoom e o arrasto. Sem WebGPU, fica o fundo de sempre.",
     "Modelo 3D do iPhone 17 Pro, de mesmas medidas do 18 Pro, por Ranguel (Sketchfab, licença CC BY 4.0); luz de estúdio do Poly Haven (CC0). Créditos completos em CREDITOS.md."
    ]
