@@ -17,6 +17,8 @@ const minJs = (await esbuild.transform(js, { ...opts, loader: 'js' })).code;
 const minCss = (await esbuild.transform(fs.readFileSync(path.join(root, 'src/style.css'), 'utf8'), { ...opts, loader: 'css' })).code;
 fs.writeFileSync(path.join(out, 'app.min.js'), `/* GR Frames ${version} · GR Brands */\n` + minJs);
 fs.writeFileSync(path.join(out, 'style.min.css'), minCss);
+// percurso roteirizado (?percurso): módulo à parte, carregado só quando pedido
+fs.writeFileSync(path.join(out, 'assets/percurso.js'), (await esbuild.transform(fs.readFileSync(path.join(root, 'src/percurso.js'), 'utf8'), { ...opts, loader: 'js', format: 'esm' })).code);
 for (const f of ['liquid-glass.js']) fs.writeFileSync(path.join(out, 'assets', f), (await esbuild.transform(fs.readFileSync(path.join(root, 'src', f), 'utf8'), { ...opts, loader: 'js' })).code);
 // Duo em 3D: three.js empacotado num módulo só, carregado quando o botão 3D é usado
 const d3 = await esbuild.build({ entryPoints: [path.join(root, 'src/duo3d.js')], bundle: true, format: 'esm', write: false, ...opts });

@@ -1,0 +1,36 @@
+// GR Frames · roda o percurso de 60 s num Chromium e grava o relatório.
+// node tools/percurso.mjs [pasta do app=app] [saida.json]
+// GPU de verdade: rode no seu computador (Chrome com aceleração). Aqui, sem placa
+// de vídeo, CHROMIUM_GL=swiftshader usa o modo software (tempos não comparáveis).
+import { chromium } from 'playwright';
+import fs from 'fs';
+import path from 'path';
+import { serve } from './serve.mjs';
+
+const dir = path.resolve(process.argv[2] || 'app');
+const outFile = process.argv[3] || 'percurso.json';
+const port = 4860;
+const srv = await serve(dir, port);
+const sw = process.env.CHROMIUM_GL === 'swiftshader';
+const browser = await chromium.launch({
+  headless: true,
+  args: ['--enable-unsafe-webgpu', ...(sw ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist']), '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
+const page = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+await page.goto(`http://localhost:${port}/?percurso`, { waitUntil: 'networkidle' });
+await page.waitForFunction(() => window.grfPercurso?.done, null, { timeout: 180000, polling: 1000 });
+const res = await page.evaluate(() => window.grfPercurso.result);
+res.errors = errors;
+fs.writeFileSync(outFile, JSON.stringify(res, null, 1));
+const f = res.frames, g = res.gpu;
+console.log(`quadros: média ${f.avg} ms · p99 ${f.p99} ms · máx ${f.max} ms · acima de 16,7 ms: ${f.over16}/${f.n}`);
+console.log(`GPU: ${g.n ? `média ${g.avg} ms · p99 ${g.p99} ms · máx ${g.max} ms` : 'sem medida'}`);
+console.log(`quadros longos do processador: ${res.longFrames} · ${res.longFramesMs.total} ms no total, ${res.longFramesMs.script} ms de script, ${res.longFramesMs.styleLayout} ms de estilo, layout e pintura`);
+for (const s of res.steps) console.log(`  ${String(s.at).padStart(6)} ms  ${s.step} (${s.frames} quadros)`);
+console.log('piores quadros longos:', res.longFramesTop.slice(0, 8).map((l) => `${l.duration} ms (script ${l.scriptMs}, estilo/layout ${l.styleLayoutMs}) @${l.at} ${l.script}`).join(' | '));
+if (errors.length) console.log('erros:', errors.join(' | '));
+await browser.close();
+srv.close();

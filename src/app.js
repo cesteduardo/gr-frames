@@ -6935,3 +6935,8 @@ function presentMenu(e) {
     placeMenu(t, e));
 }
 $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
+// percurso roteirizado de 60 s, para medir quadros e GPU (abra com ?percurso)
+/[?&]percurso\b/.test(location.search) &&
+  window.addEventListener("load", () =>
+    setTimeout(() => import("./assets/percurso.js").then((m) => m.run()), 600),
+  );

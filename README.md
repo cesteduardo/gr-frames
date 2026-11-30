@@ -31,6 +31,21 @@ Sem o Chromium do Playwright instalado, use um que já exista:
 A publicação é pelo `npx wrangler deploy` dentro de `GRB/`. Sem a pasta `GRB/`
 ao lado, o build grava direto em `app/`.
 
+## Percurso de desempenho (60 s)
+
+Abra o app com `?percurso` no fim do endereço (por exemplo
+`https://grbrands.com.br/frames/?percurso`): ele passa sozinho pelos sete
+aparelhos, gira, abre e fecha o Duo, dá zoom, arrasta, compara e rola o site,
+e no fim mostra média, percentil 99 e máximo dos quadros (e da GPU, com o palco
+em WebGPU), com botões para copiar e baixar o relatório. Rode em tela cheia
+(2560 × 1440), com o Chrome acelerado. Pela linha de comando:
+
+```sh
+node tools/percurso.mjs app relatorio.json
+```
+
+Os relatórios ficam em `docs/desempenho/`.
+
 ## Molduras fotorrealistas (tools/render)
 
 O corpo do iPhone 18 Pro e Pro Max é a foto de um modelo 3D (CC BY, créditos em
