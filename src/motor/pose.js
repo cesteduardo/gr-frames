@@ -56,9 +56,11 @@ export function quadMatrix3d(w, h, q) {
   const sol = resolve(A, b);
   if (!sol || !sol.every(Number.isFinite)) return 'none'; // quadrilátero degenerado
   const [a, bb, c, d, e, f, g, hh] = sol;
-  // ordem coluna a coluna do matrix3d
+  // ordem coluna a coluna do matrix3d. Resto numérico (|v| < 1e-12) vira 0: com a
+  // câmera ortográfica a tela é um paralelogramo e a perspectiva (g, h) sai ~1e-19;
+  // com zero exato o navegador trata a matriz como 2D (camada mais barata)
   const m = [a, d, 0, g, bb, e, 0, hh, 0, 0, 1, 0, c, f, 0, 1];
-  return `matrix3d(${m.map((v) => (Object.is(v, -0) ? 0 : +v.toPrecision(12))).join(',')})`;
+  return `matrix3d(${m.map((v) => (Math.abs(v) < 1e-12 ? 0 : +v.toPrecision(12))).join(',')})`;
 }
 
 // Verdadeiro se o quadrilátero está no sentido horário na tela (y para baixo), ou seja, o site é visível.
@@ -70,4 +72,38 @@ export function voltadoParaFrente(q) {
     area += x1 * y2 - x2 * y1;
   }
   return area > 0;
+}
+
+// curva cubic-bezier(x1, y1, x2, y2) do CSS como função t → valor (0..1), para o
+// motor seguir a mesma curva das animações do app (EASE_IO). Newton e, se ele não
+// convergir, bisseção.
+export function curvaBezier(x1, y1, x2, y2) {
+  const ax = 3 * x1 - 3 * x2 + 1, bx = 3 * x2 - 6 * x1, cx = 3 * x1;
+  const ay = 3 * y1 - 3 * y2 + 1, by = 3 * y2 - 6 * y1, cy = 3 * y1;
+  const X = (s) => ((ax * s + bx) * s + cx) * s;
+  const Y = (s) => ((ay * s + by) * s + cy) * s;
+  const dX = (s) => (3 * ax * s + 2 * bx) * s + cx;
+  return (t) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let s = t;
+    for (let i = 0; i < 8; i++) {
+      const e = X(s) - t;
+      if (Math.abs(e) < 1e-7) return Y(s);
+      const d = dX(s);
+      if (Math.abs(d) < 1e-6) break;
+      s -= e / d;
+      if (s < 0 || s > 1) break;
+    }
+    let lo = 0, hi = 1;
+    s = t;
+    for (let i = 0; i < 50; i++) {
+      const x = X(s);
+      if (Math.abs(x - t) < 1e-7) break;
+      if (x < t) lo = s;
+      else hi = s;
+      s = (lo + hi) / 2;
+    }
+    return Y(s);
+  };
 }

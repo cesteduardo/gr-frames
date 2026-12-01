@@ -1116,7 +1116,7 @@ function hookLinks(e, t) {
 const stage = $("#stage"),
   holder = $("#holder"),
   deviceBox = $("#device");
-// iPhone do motor 3D (?motor=3d): ver o fim do arquivo
+// iPhone do motor 3D (?motor=3d): ver o fim do arquivo. { sincronizar, tema, ativo, girar }
 let motor3d = null;
 let devEl = null,
   units = [],
@@ -1350,9 +1350,16 @@ async function morphDevice(e, t) {
     }
     setBusy(!0);
     try {
-      await rotateNow(t);
+      // iPhone no motor 3D (?motor=3d): o modelo gira e o site acompanha
+      await (motor3d?.ativo() ? motor3d.girar(t) : rotateNow(t));
     } finally {
       setBusy(!1);
+    }
+    // aparelho pedido durante o giro (ficou na fila): troca agora, como no fim
+    // de uma troca (antes o pedido se perdia)
+    if (switchQueue) {
+      const a = switchQueue;
+      ((switchQueue = null), a());
     }
   }
 }
@@ -5059,6 +5066,7 @@ function setScheme(e) {
 }
 const flipScheme = () => setScheme(devDark() ? "claro" : "escuro");
 function syncTheme() {
+  motor3d?.tema(devDark());
   const e = $("#themeBtn");
   e &&
     (e.classList.toggle("on", !!prefs.dark || devDark()),
@@ -7055,72 +7063,113 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
   );
 // motor 3D (3.0, em obras): só com ?motor=3d ou prefs.motor = "3d"; sem isso,
 // nada do motor é baixado. Sem placa de vídeo, fica o aparelho de CSS.
-// Por enquanto só o iPhone vem do motor: um quadro de frente, congelado numa
-// imagem (img.motor-parado), toma o lugar da foto da .ip-photo e gira e amplia
-// (Pro Max) junto com o .ip-body, como a foto da 2.6. O site, a ilha e as barras do
-// HTML continuam por baixo, pelo recorte da tela. A canvas fica dormindo. Na troca
-// de cor, a foto da 2.6 volta na hora e a imagem nova entra quando fica pronta.
+// Por enquanto só o iPhone vem do motor (src/motor/palco3d.js). Parado, um quadro
+// de frente, congelado numa imagem (img.motor-parado), toma o lugar da foto da
+// .ip-photo e gira e amplia (Pro Max) junto com o .ip-body, como a foto da 2.6; a
+// canvas dorme. Girando, o modelo gira de verdade na canvas e a tela do HTML (o
+// site, a ilha e as barras) fica presa à tela do modelo. Os outros aparelhos
+// continuam no CSS.
 (/[?&]motor=3d\b/.test(location.search) || prefs.motor === "3d") &&
   window.addEventListener("load", () =>
     import("./assets/motor.js?v=" + APP_VERSION)
       .then(async (m) => {
         // nitidez da imagem parada: o dobro da tela (a foto da 2.6 é 3×), até 3×
         const host = document.createElement("div"),
-          img = new Image(),
-          motor = await m.criarMotor(host, { dpr: Math.min(3, 2 * (devicePixelRatio || 1)) });
+          dpr = Math.min(3, 2 * (devicePixelRatio || 1)),
+          motor = await m.criarMotor(host, { dpr });
         if (!motor) return;
-        host.className = "motor-host";
-        img.className = "motor-parado";
-        img.alt = "";
-        img.hidden = !0;
-        host.append(img);
-        let vez = 0;
-        const desligar = () => {
-            motor3d = null;
-            vez++;
-            host.remove();
-            devEl?.classList.remove("motor3d");
-            motor.descartar();
+        let ligado = !0;
+        const corIphone = () => prefs.finish[finishKey("iphone")],
+          noIphone = () => prefs.device === "iphone" && !!devEl?.querySelector(".ip-photo"),
+          // a placa caiu de vez ou congelar falhou: fica a 2.6 pelo resto da sessão
+          desligar = (e) => {
+            ligado &&
+              (e && console.warn("motor 3D", e),
+              (ligado = !1),
+              (motor3d = null),
+              palco.descartar(),
+              motor.descartar());
           },
-          congelar = async (cor) => {
-            const minha = ++vez;
-            motor.cor(cor);
-            motor.pose(m.FRENTE);
-            const b = await motor.congelar(),
-              k = document.createElement("canvas");
-            ((k.width = b.width), (k.height = b.height), k.getContext("2d").drawImage(b, 0, 0));
-            const blob = await new Promise((r) => k.toBlob(r, "image/png")),
-              url = URL.createObjectURL(blob),
-              pre = new Image();
-            pre.src = url;
-            await pre.decode();
-            if (minha !== vez) return URL.revokeObjectURL(url);
-            const velha = img.src;
-            ((img.src = url), (img.dataset.cor = cor));
-            velha && URL.revokeObjectURL(velha);
-            motor3d?.sincronizar();
-          };
-        host.addEventListener("motor:perdido", desligar);
+          palco = m.criarPalco3d(null, null, motor, { dpr, aoFalhar: desligar });
+        host.addEventListener("motor:perdido", () => desligar());
+        palco.tema(devDark());
+        noIphone() && palco.prender(devEl, devEl.querySelector("iframe"));
         try {
-          await motor.carregar(m.IPHONE);
+          await palco.trocar(m.IPHONE, corIphone());
         } catch (e) {
-          motor.descartar(); // sem canvas escondida, contexto vivo nem ResizeObserver
-          throw e;
+          // sem canvas escondida, contexto vivo nem ResizeObserver
+          throw (desligar(), e);
         }
+        if (!ligado) return;
+        // escala do .dev durante o giro (o modelo gira; o .dev só cresce ou
+        // encolhe para o zoom novo), na curva do motor, e cabendo no palco girado
+        const escalaKF = ([e, t], a, n, o, ease) => {
+          const c = getComputedStyle(stage),
+            l = stage.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 40,
+            f = stage.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) + 40,
+            k = [];
+          for (let u = 0; u <= 18; u++) {
+            const g = u / 18,
+              h = ease(g),
+              v = (Math.abs(n * h) * Math.PI) / 180,
+              d = a * (e * Math.abs(Math.cos(v)) + t * Math.abs(Math.sin(v))),
+              y = a * (e * Math.abs(Math.sin(v)) + t * Math.abs(Math.cos(v)));
+            let x = 1 + (o - 1) * h;
+            (prefs.zoom === "fit" && u > 0 && u < 18 && (x = Math.min(x, l / d, f / y)),
+              k.push({ offset: g, transform: `scale(${x})` }));
+          }
+          return k;
+        };
         motor3d = {
-          // chamado a cada setFinish (troca de cor e de aparelho): põe a imagem
-          // parada no iPhone de agora, ou tira; cor nova, congela de novo
+          // chamado a cada setFinish (troca de cor e de aparelho): o palco vai para
+          // o iPhone de agora (ou sai); aparelho novo, mostra; cor nova, muda direto
           sincronizar() {
-            const f = prefs.device === "iphone" && devEl?.querySelector(".ip-photo"),
-              cor = prefs.finish[finishKey("iphone")];
-            if (!f) return void host.remove();
-            host.parentNode !== f && f.prepend(host);
-            const pronta = img.dataset.cor === cor;
-            ((img.hidden = !pronta), devEl.classList.toggle("motor3d", pronta));
-            pronta ||
-              congelar(cor).catch((e) => {
-                (console.warn("motor 3D", e), motor3d && desligar());
+            if (!noIphone()) return palco.soltar();
+            palco.prender(devEl, devEl.querySelector("iframe"))
+              ? palco.trocar(m.IPHONE, corIphone()).catch(desligar)
+              : palco.cor(corIphone());
+          },
+          tema: (e) => palco.tema(e),
+          // o giro vai pelo motor: iPhone de agora com a imagem (ou a canvas) do motor
+          ativo: () => noIphone() && palco.preso(devEl),
+          // o mesmo que o rotateNow faz no iPhone, com o modelo girando no lugar do .dev
+          async girar(e) {
+            const t = devEl,
+              a = devSize(),
+              n = zoomNow;
+            e.apply();
+            const land = !!prefs[landKey()],
+              o = devSize(),
+              s = prefs.zoom === "fit" ? fitScaleFor(o) : n,
+              i = Math.min((s * o[0]) / (n * a[1]), (s * o[1]) / (n * a[0])),
+              anim = t.animate(escalaKF(a, n, e.dir * 90, i, m.EASE_IO), {
+                duration: m.GIRO_MS,
+                easing: "linear",
+                fill: "forwards",
               });
+            let feito = !1;
+            const assentar = () => {
+              ((feito = !0),
+                anim.cancel(),
+                savePrefs(),
+                t.classList.toggle("land", land),
+                syncControls(),
+                fit(),
+                units.forEach((u) =>
+                  setTimeout(() => {
+                    try {
+                      applyTint(readTint(u.frame.contentDocument), u);
+                    } catch {}
+                  }, 30),
+                ),
+                softReflow());
+            };
+            try {
+              await palco.girar(land, { assentar });
+            } finally {
+              // cancelado com o mesmo aparelho (o motor caiu): o CSS fica certo
+              feito || t !== devEl || assentar();
+            }
           },
         };
         motor3d.sincronizar();

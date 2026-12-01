@@ -1,0 +1,364 @@
+{
+  "versao": "3.0.0-a1 (fase do iPhone, ainda não publicada: APP_VERSION continua 2.6.6)",
+  "data": "2026-12-01",
+  "maquina": "GTX 1660, Linux (CachyOS), viewport 1600x1000",
+  "rolagem": {
+    "ferramenta": "tools/rolagem.mjs --vezes N, ?motor=3d, iPhone parado com a imagem do motor (4 s de roda do mouse sobre o iframe; longos = quadros > 50 ms)",
+    "limite": "Ruling F: Firefox mediana de 5 com janela, longos <= 4 e max <= 70 ms; Chromium longos <= 1",
+    "firefox": {
+      "modo": "com janela (DISPLAY=:0), firefox-1538, backend webgl2",
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 36,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 33,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 18,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 18,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 18,
+          "rolou": 1860
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 18
+      }
+    },
+    "chromium": {
+      "modo": "headless, GPU_ARGS=\"--use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu\", chromium-1234",
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1860
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 17
+      }
+    },
+    "linha_de_base_firefox_sem_motor_mesma_hora": {
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 35,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 27,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 18,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 37,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 18,
+          "rolou": 1860
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 27
+      }
+    }
+  },
+  "clique_ate_o_movimento": {
+    "ferramenta": "tools/latencia-iphone.mjs (adaptado do latencia-duo.mjs): clique no botão de girar (a tecla R do app recarrega o site); clique = tempo que o clique segura o thread principal; inicio = 1o quadro com a tela presa por matrix3d; movimento = 1o quadro em que a matrix3d mudou (o modelo saiu do lugar). Troca de cor: clique, quadro seguinte (cor nova na canvas) e imagem parada nova, em ms.",
+    "limite": "movimento <= 45 ms",
+    "firefox": {
+      "backend": "webgl2",
+      "modo": "com janela",
+      "giros": [
+        {
+          "clique": 10,
+          "inicio": 13,
+          "movimento": 29,
+          "quadrosAcima20": 3,
+          "land": true
+        },
+        {
+          "clique": 6,
+          "inicio": 9,
+          "movimento": 25,
+          "quadrosAcima20": 4,
+          "land": false
+        },
+        {
+          "clique": 5,
+          "inicio": 14,
+          "movimento": 31,
+          "quadrosAcima20": 0,
+          "land": true
+        },
+        {
+          "clique": 16,
+          "inicio": 19,
+          "movimento": 35,
+          "quadrosAcima20": 2,
+          "land": false
+        },
+        {
+          "clique": 6,
+          "inicio": 8,
+          "movimento": 22,
+          "quadrosAcima20": 0,
+          "land": true
+        },
+        {
+          "clique": 4,
+          "inicio": 12,
+          "movimento": 29,
+          "quadrosAcima20": 2,
+          "land": false
+        }
+      ],
+      "mediana": {
+        "clique": 6,
+        "inicio": 12.5,
+        "movimento": 29
+      },
+      "pior": {
+        "movimento": 35
+      },
+      "troca_de_cor": [
+        {
+          "cor": "Black",
+          "clique": 1,
+          "quadro": 16,
+          "canvasNaHora": true,
+          "imagem": 69
+        },
+        {
+          "cor": "Cosmic Orange",
+          "clique": 1,
+          "quadro": 12,
+          "canvasNaHora": true,
+          "imagem": 67
+        },
+        {
+          "cor": "Silver",
+          "clique": 2,
+          "quadro": 8,
+          "canvasNaHora": true,
+          "imagem": 63
+        },
+        {
+          "cor": "Deep Blue",
+          "clique": 1,
+          "quadro": 9,
+          "canvasNaHora": true,
+          "imagem": 60
+        }
+      ]
+    },
+    "chromium_webgpu": {
+      "flags": "--enable-unsafe-webgpu --ignore-gpu-blocklist",
+      "backend": "webgpu",
+      "modo": "com janela",
+      "giros": [
+        {
+          "clique": 12.1,
+          "inicio": 16,
+          "movimento": 33,
+          "quadrosAcima20": 4,
+          "land": true
+        },
+        {
+          "clique": 7.1,
+          "inicio": 9,
+          "movimento": 23,
+          "quadrosAcima20": 8,
+          "land": false
+        },
+        {
+          "clique": 6.6,
+          "inicio": 10,
+          "movimento": 26,
+          "quadrosAcima20": 1,
+          "land": true
+        },
+        {
+          "clique": 7,
+          "inicio": 15,
+          "movimento": 31,
+          "quadrosAcima20": 1,
+          "land": false
+        },
+        {
+          "clique": 6.5,
+          "inicio": 14,
+          "movimento": 30,
+          "quadrosAcima20": 3,
+          "land": true
+        },
+        {
+          "clique": 6.1,
+          "inicio": 8,
+          "movimento": 24,
+          "quadrosAcima20": 7,
+          "land": false
+        }
+      ],
+      "mediana": {
+        "clique": 6.8,
+        "inicio": 12,
+        "movimento": 28
+      },
+      "pior": {
+        "movimento": 33
+      },
+      "troca_de_cor": [
+        {
+          "cor": "Black",
+          "clique": 2,
+          "quadro": 11,
+          "canvasNaHora": true,
+          "imagem": 75
+        },
+        {
+          "cor": "Cosmic Orange",
+          "clique": 1.3,
+          "quadro": 12,
+          "canvasNaHora": true,
+          "imagem": 71
+        },
+        {
+          "cor": "Silver",
+          "clique": 1.4,
+          "quadro": 12,
+          "canvasNaHora": true,
+          "imagem": 80
+        },
+        {
+          "cor": "Deep Blue",
+          "clique": 1.3,
+          "quadro": 3,
+          "canvasNaHora": true,
+          "imagem": 46
+        }
+      ]
+    },
+    "chromium_headless": {
+      "flags": "--use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu",
+      "backend": "webgl2",
+      "modo": "headless",
+      "giros": [
+        {
+          "clique": 19.9,
+          "inicio": 23,
+          "movimento": 31,
+          "quadrosAcima20": 6,
+          "land": true
+        },
+        {
+          "clique": 13.2,
+          "inicio": 15,
+          "movimento": 37,
+          "quadrosAcima20": 2,
+          "land": false
+        },
+        {
+          "clique": 15.1,
+          "inicio": 17,
+          "movimento": 20,
+          "quadrosAcima20": 2,
+          "land": true
+        },
+        {
+          "clique": 16.5,
+          "inicio": 18,
+          "movimento": 34,
+          "quadrosAcima20": 3,
+          "land": false
+        },
+        {
+          "clique": 14.7,
+          "inicio": 16,
+          "movimento": 33,
+          "quadrosAcima20": 2,
+          "land": true
+        },
+        {
+          "clique": 16.5,
+          "inicio": 18,
+          "movimento": 43,
+          "quadrosAcima20": 3,
+          "land": false
+        }
+      ],
+      "mediana": {
+        "clique": 15.8,
+        "inicio": 17.5,
+        "movimento": 33.5
+      },
+      "pior": {
+        "movimento": 43
+      },
+      "troca_de_cor": [
+        {
+          "cor": "Black",
+          "clique": 1.5,
+          "quadro": 3,
+          "canvasNaHora": true,
+          "imagem": 48
+        },
+        {
+          "cor": "Cosmic Orange",
+          "clique": 1.2,
+          "quadro": 4,
+          "canvasNaHora": true,
+          "imagem": 74
+        },
+        {
+          "cor": "Silver",
+          "clique": 1.3,
+          "quadro": 12,
+          "canvasNaHora": true,
+          "imagem": 94
+        },
+        {
+          "cor": "Deep Blue",
+          "clique": 1.1,
+          "quadro": 16,
+          "canvasNaHora": true,
+          "imagem": 58
+        }
+      ]
+    }
+  }
+}

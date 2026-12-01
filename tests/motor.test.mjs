@@ -1,7 +1,7 @@
 // Testes das funções puras do motor 3D: node --test tests/motor.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FRENTE, lerpPose, quadMatrix3d, voltadoParaFrente } from '../src/motor/pose.js';
+import { FRENTE, lerpPose, quadMatrix3d, voltadoParaFrente, curvaBezier } from '../src/motor/pose.js';
 
 const numeros = (s) => s.match(/matrix3d\((.*)\)/)[1].split(',').map(Number);
 const aplica = (m, x, y) => {
@@ -49,4 +49,28 @@ test('voltadoParaFrente separa o quadrilátero de frente do espelhado', () => {
 test('quadrilátero degenerado (quatro pontos numa reta) devolve none', () => {
   const q = { tl: [0, 0], tr: [10, 10], br: [20, 20], bl: [30, 30] };
   assert.equal(quadMatrix3d(100, 50, q), 'none');
+});
+
+test('curvaBezier segue o cubic-bezier do CSS', () => {
+  const ease = curvaBezier(0.25, 0.1, 0.25, 1); // "ease" do CSS
+  assert.ok(Math.abs(ease(0.5) - 0.8024033877) < 1e-6, `ease(0,5) = ${ease(0.5)}`);
+  const linear = curvaBezier(0, 0, 1, 1);
+  for (const t of [0.1, 0.37, 0.9]) assert.ok(Math.abs(linear(t) - t) < 1e-6);
+  const io = curvaBezier(0.77, 0, 0.175, 1); // EASE_IO do app
+  assert.equal(io(0), 0);
+  assert.equal(io(1), 1);
+  let ant = 0;
+  for (let i = 1; i <= 100; i++) { const v = io(i / 100); assert.ok(v >= ant - 1e-9, `não monótona em ${i}`); ant = v; }
+  assert.ok(io(0.25) < 0.1 && io(0.75) > 0.9, `EASE_IO sai e chega devagar: ${io(0.25)}, ${io(0.75)}`);
+});
+
+test('paralelogramo (câmera ortográfica) sai sem perspectiva: g e h exatamente 0', () => {
+  // retângulo girado 30° e escalado: imagem afim, como a tela do modelo na ortográfica
+  const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6), k = 0.9;
+  const P = (x, y) => [k * (c * x - s * y) + 300.123, k * (s * x + c * y) + 41.7];
+  const m = numeros(quadMatrix3d(402, 874, { tl: P(0, 0), tr: P(402, 0), br: P(402, 874), bl: P(0, 874) }));
+  assert.equal(m[3], 0);
+  assert.equal(m[7], 0);
+  const [x, y] = aplica(m, 402, 874), alvo = P(402, 874);
+  assert.ok(Math.abs(x - alvo[0]) < 1e-6 && Math.abs(y - alvo[1]) < 1e-6);
 });

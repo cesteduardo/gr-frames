@@ -293,7 +293,17 @@ await test('motor: placa perdida volta sozinha', async () => {
     for (let i = 7; i < d.length; i += 4) if (d[i] > d[m + 3]) m = i - 3;
     return [...d.slice(m, m + 4)];
   });
-  ok((await centro())?.[3] > 0, 'antes de perder, a canvas não desenha: ' + JSON.stringify(await centro()));
+  // antes de perder, o motor desenhou: a imagem congelada (a canvas já foi mostrada
+  // na tela e o navegador pode ter limpado o quadro dela depois)
+  const congelada = await q.evaluate(() => {
+    const b = window.grfMotor._ultimaImagem, k = new OffscreenCanvas(b.width, b.height).getContext('2d');
+    k.drawImage(b, 0, 0);
+    const d = k.getImageData(0, b.height >> 1, b.width, 1).data;
+    let m = 0;
+    for (let i = 3; i < d.length; i += 4) m = Math.max(m, d[i]);
+    return m;
+  });
+  ok(congelada > 0, 'antes de perder, o motor não desenhou: ' + congelada);
   await q.evaluate(() => { document.querySelector('.dev canvas.motor').dataset.velha = '1'; grfMotor._perder(); });
   let px = null;
   for (let i = 0; i < 20 && !(px?.[3] > 0); i++) { await q.waitForTimeout(100); px = await centro(); }
@@ -357,6 +367,40 @@ const difMoldura = (q, cor) => q.evaluate(async (cor) => {
   }
   return { dif: +(soma / n / 3).toFixed(2), px: n, tam: [W, H], backend: window.grfMotor.backend };
 }, cor);
+// o vão da tela na imagem parada (alfa < 50% a partir do meio, na linha e na coluna do
+// meio), em px da página, menos o retângulo da .ip-screen (4 lados) e o do iframe
+// (lados: o iframe fica entre a barra de status e a do Safari, a tela inteira não)
+const vaoDaTela = () => {
+  const i = document.querySelector('.dev img.motor-parado'), W = i.naturalWidth, H = i.naturalHeight;
+  const k = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
+  k.drawImage(i, 0, 0);
+  const cx = W >> 1, cy = H >> 1, lin = k.getImageData(0, cy, W, 1).data, col = k.getImageData(cx, 0, 1, H).data;
+  let l = cx, r = cx, t = cy, b = cy;
+  while (l > 0 && lin[(l - 1) * 4 + 3] < 128) l--;
+  while (r < W && lin[r * 4 + 3] < 128) r++;
+  while (t > 0 && col[(t - 1) * 4 + 3] < 128) t--;
+  while (b < H && col[b * 4 + 3] < 128) b++;
+  const R = i.getBoundingClientRect(), X = (x) => R.left + (x * R.width) / W, Y = (y) => R.top + (y * R.height) / H;
+  const v = [X(l), Y(t), X(r), Y(b)], s = document.querySelector('.dev .ip-screen').getBoundingClientRect(), f = document.querySelector('.dev iframe').getBoundingClientRect();
+  const d = (x) => +x.toFixed(2);
+  return { tela: [v[0] - s.left, v[1] - s.top, v[2] - s.right, v[3] - s.bottom].map(d), iframe: [v[0] - f.left, v[2] - f.right].map(d), img: [W, H], dpr: devicePixelRatio };
+};
+// borda do vidro na imagem parada: na linha do meio, os px logo depois do vão (o
+// fim da tela, que leva a cor do fundo da tela do motor); devolve o mais claro
+const bordaDoVidro = () => {
+  const i = document.querySelector('.dev img.motor-parado'), W = i.naturalWidth, H = i.naturalHeight;
+  const k = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
+  k.drawImage(i, 0, 0);
+  const cx = W >> 1, lin = k.getImageData(0, H >> 1, W, 1).data;
+  let l = cx;
+  while (l > 0 && lin[(l - 1) * 4 + 3] < 128) l--;
+  let lum = 0, px = null;
+  for (let x = l - 1; x >= Math.max(0, l - 4); x--) {
+    const j = x * 4, y = 0.299 * lin[j] + 0.587 * lin[j + 1] + 0.114 * lin[j + 2];
+    if (y >= lum) (lum = y), (px = [x, ...lin.slice(j, j + 4)]);
+  }
+  return { lum: Math.round(lum), px, tema: i.dataset.tema };
+};
 await test('motor iPhone: de frente, igual à moldura da 2.6', async () => {
   const q = await motorIphone();
   try {
@@ -391,6 +435,126 @@ await test('motor iPhone: parado, sem canvas viva', async () => {
     ok(r[0] && r[1] && r[2] === false, 'parado: ' + JSON.stringify(r));
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
+});
+// giro do iPhone no motor (3.0). No app, a tecla R recarrega o site (atalho da 2.6,
+// mantido); girar é o botão #rotateBtn. Acompanha, quadro a quadro por até 300 ms,
+// a tela que contém o iframe: presa à tela do modelo por matrix3d.
+const girarMotor = (q) => q.evaluate(async () => {
+  const f = document.querySelector('.dev iframe'), s = f.closest('.screen');
+  document.querySelector('#rotateBtn').click();
+  const t0 = performance.now();
+  while (performance.now() - t0 < 300) {
+    await new Promise((r) => requestAnimationFrame(r));
+    if (/matrix3d/.test(s.style.transform)) return { ms: Math.round(performance.now() - t0), desenhando: !!window.grfMotor?.desenhando, canvas: !!document.querySelector('.dev canvas.motor:not([hidden])') };
+  }
+  return null;
+});
+// fim do giro: nada se mexendo, a imagem parada de volta e a tela sem transform
+const giroAcabou = (q) => q.waitForFunction(() => !document.body.classList.contains('moving') && !window.grfMotor?.desenhando && document.querySelector('.dev img.motor-parado:not([hidden])') && !document.querySelector('.dev .screen').style.transform && !document.querySelector('.motor-girando'), null, { timeout: 5000 });
+const motorGirou = (g) => ok(g && g.desenhando && g.canvas, 'o motor não girou (matrix3d em 300 ms, canvas desenhando): ' + JSON.stringify(g));
+await test('motor: girar o iPhone deita e o site acompanha', async () => {
+  const q = await motorIphone();
+  try {
+    await q.waitForTimeout(400);
+    motorGirou(await girarMotor(q));
+    await giroAcabou(q);
+    const f = await frameFits(q);
+    ok(await q.evaluate(() => prefs.iphoneLand && devEl.classList.contains('land')), 'não deitou');
+    ok(f.iw === f.vp && f.vp === 750, `deitado, o site recebe ${f.iw} pt, devia ser ${f.vp} (750)`);
+    ok(Math.abs(f.fw - f.vw) <= 2, `iframe ${f.fw}px numa tela de ${f.vw}px`);
+    await noLeftovers(q);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor: trocar de aparelho no meio do giro', async () => {
+  const q = await motorIphone();
+  try {
+    await q.waitForTimeout(400);
+    // 1) o aparelho é remontado no meio do giro (abrir outro projeto faz isso): o
+    // giro é cancelado e o iPhone novo já vem deitado, com a imagem do motor
+    await q.click('#rotateBtn'); await q.waitForTimeout(200);
+    ok(await q.evaluate(() => window.grfMotor.desenhando), 'aos 200 ms o motor não estava girando');
+    await q.evaluate(() => buildDevice());
+    await giroAcabou(q);
+    const r = await q.evaluate(() => [prefs.iphoneLand, devEl.classList.contains('land'), document.querySelectorAll('img.motor-parado').length, document.querySelectorAll('.motor-girando, .motor-sombra').length, [...document.querySelectorAll('.screen')].filter((s) => s.style.transform).length, !!devEl.querySelector('.ip-photo .motor-host')]);
+    ok(r[0] && r[1] && r[2] === 1 && !r[3] && !r[4] && r[5], 'remontado no meio do giro: ' + JSON.stringify(r));
+    await noLeftovers(q);
+    // 2) iPad pedido no meio do giro: o giro termina e a troca acontece
+    await q.click('#rotateBtn'); await q.waitForTimeout(200);
+    ok(await q.evaluate(() => window.grfMotor.desenhando), 'aos 200 ms o motor não estava girando (2)');
+    await q.click('#deviceSeg [data-device="ipad"]');
+    const sobra = () => q.evaluate(() => ({
+      desenhando: window.grfMotor.desenhando,
+      canvas: [...document.querySelectorAll('canvas.motor')].filter((c) => c.isConnected && !c.hidden).length,
+      imgs: document.querySelectorAll('img.motor-parado').length,
+      girando: document.querySelectorAll('.motor-girando, .motor-sombra').length,
+      ipad: prefs.device === 'ipad' && !!document.querySelector('#device .dev.ipad') && !document.querySelector('#device .dev.iphone'),
+    }));
+    let s;
+    for (let i = 0; i < 15; i++) { s = await sobra(); if (!s.desenhando && !s.canvas && s.imgs <= 1 && !s.girando && s.ipad) break; await q.waitForTimeout(200); }
+    ok(!s.desenhando && !s.canvas && s.imgs <= 1 && !s.girando && s.ipad, 'em 3 s: ' + JSON.stringify(s));
+    await noLeftovers(q);
+    const f = await frameFits(q);
+    ok(f.iw === f.vp, `iPad: o site recebe ${f.iw} pt, devia ser ${f.vp}`);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor: site de outro domínio gira sem foto', async () => {
+  const srv2 = await serve(SITE, 4802);
+  const q = await motorIphone();
+  try {
+    await q.fill('#urlInput', 'http://127.0.0.1:4802/'); await q.press('#urlInput', 'Enter');
+    await q.waitForFunction(() => { const f = document.querySelector('.dev iframe'); return f.dataset.ext?.startsWith('http://127.0.0.1:4802') && f.style.opacity !== '0'; }, null, { timeout: 10000 });
+    await q.waitForTimeout(800);
+    const antes = await q.evaluate(() => { const f = document.querySelector('.dev iframe'); f.dataset.marca = '1'; let d = 'nulo'; try { d = f.contentDocument === null ? 'nulo' : 'lido'; } catch { } return { src: f.src, ext: f.dataset.ext, d }; });
+    ok(antes.d === 'nulo', 'o iframe devia ser de outra origem: ' + JSON.stringify(antes));
+    motorGirou(await girarMotor(q));
+    await giroAcabou(q);
+    const depois = await q.evaluate(() => { const f = document.querySelector('.dev iframe'); return { src: f.src, ext: f.dataset.ext, marca: f.dataset.marca, land: prefs.iphoneLand }; });
+    ok(depois.src === antes.src && depois.ext === antes.ext && depois.marca === '1' && depois.land, 'depois do giro: ' + JSON.stringify([antes, depois]));
+    await noLeftovers(q);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); srv2.close(); }
+});
+await test('motor: tema trocado no meio do giro', async () => {
+  const q = await motorIphone();
+  try {
+    await q.waitForTimeout(400);
+    ok(await q.evaluate(() => !devDark()), 'o aparelho devia começar claro');
+    await q.click('#rotateBtn'); await q.waitForTimeout(200);
+    ok(await q.evaluate(() => window.grfMotor.desenhando), 'aos 200 ms o motor não estava girando');
+    await q.keyboard.press('a');
+    await giroAcabou(q);
+    await q.waitForSelector('.dev img.motor-parado[data-tema="escuro"]:not([hidden])', { timeout: 5000 });
+    const r = await q.evaluate(bordaDoVidro);
+    console.log(`      borda do vidro: ${JSON.stringify(r)}`);
+    ok(r.lum < 40, 'a imagem parada saiu com o fundo claro: ' + JSON.stringify(r));
+    // o fundo da tela do motor (por baixo do site) ficou no tom escuro. No iPhone a
+    // tela sai recortada na imagem parada (o HTML aparece por ela), então o pixel
+    // acima é a borda preta; isto confere que o tema chegou ao motor no meio do giro
+    ok(await q.evaluate(() => window.grfMotor.tema) === 'escuro', 'o motor ficou no tema claro');
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor: DPR 1, 1,5 e 2 sem desalinhar', async () => {
+  for (const dsf of [1, 1.5, 2]) {
+    const q = await page({ deviceScaleFactor: dsf });
+    try {
+      await q.goto(BASE + '?motor=3d');
+      await q.waitForSelector('.dev img.motor-parado[data-cor]:not([hidden])', { timeout: 30000 });
+      await q.waitForTimeout(400);
+      // parado ao abrir e depois de deitar e voltar pelo motor (o palco devolve
+      // a tela e a imagem ao lugar exato)
+      for (const quando of ['ao abrir', 'depois do giro']) {
+        if (quando !== 'ao abrir') for (let k = 0; k < 2; k++) { motorGirou(await girarMotor(q)); await giroAcabou(q); }
+        const r = await q.evaluate(vaoDaTela);
+        console.log(`      DPR ${dsf}, ${quando}: ${JSON.stringify(r)}`);
+        ok(r.tela.every((d) => Math.abs(d) <= 1) && r.iframe.every((d) => Math.abs(d) <= 1), `DPR ${dsf}, ${quando}: vão × tela ${JSON.stringify(r)}`);
+      }
+      ok(await q.evaluate(() => !prefs.iphoneLand), 'não voltou a ficar em pé');
+      ok(!q.errors.length, q.errors.join(' | '));
+    } finally { await q.context().close(); }
+  }
 });
 await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
 

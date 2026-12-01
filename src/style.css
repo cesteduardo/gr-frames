@@ -6682,6 +6682,33 @@ body.d3-on .readout {
 .iphone.motor3d.land .ip-photo {
   background: url("assets/frames/iphone-sombra-deitado.webp") 0 0 / 100% 100% no-repeat;
 }
+/* girando no motor (src/motor/palco3d.js): a tela do HTML vai presa à tela do
+   modelo (matrix3d) e a moldura de CSS em pé não pode cortá-la; a sombra assada
+   gira num elemento à parte (.motor-sombra); o Controle da Câmera e o reflexo
+   desenhados por cima da foto ficariam parados, então saem (o modelo tem os dele) */
+.iphone.motor-girando .ip-bezel {
+  overflow: visible;
+}
+.iphone.motor3d.motor-girando .ip-photo {
+  background: none;
+}
+.iphone.motor-girando .ip-photo::after,
+.iphone.motor-girando .glare {
+  display: none;
+}
+.motor-sombra {
+  position: absolute;
+  left: -85.352px;
+  top: -81.738px;
+  width: 606.7px;
+  height: 1071.48px;
+  background: url("assets/frames/iphone-sombra.webp") 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: 0;
+}
+.motor-sombra.deitado {
+  background-image: url("assets/frames/iphone-sombra-deitado.webp");
+}
 .iphone .ip-band {
   background: none;
   box-shadow: none;

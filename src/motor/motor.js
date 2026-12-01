@@ -23,6 +23,7 @@ import { carregarEstudio, luzDoRenderizador, luzDaCena } from './estudio.js';
 
 export { FRENTE };
 export { IPHONE } from './aparelhos/iphone.js';
+export { criarPalco3d, EASE_IO, GIRO_MS } from './palco3d.js';
 
 const GRAU = Math.PI / 180;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -215,7 +216,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   if (!placa) return null;
 
   // estado que os testes e o percurso leem
-  const grf = (window.grfMotor = { backend: null, desenhando: false, _ultimaImagem: null, _perder: () => perder(), _descartar: () => motor.descartar() });
+  const grf = (window.grfMotor = { backend: null, desenhando: false, tema: 'claro', _ultimaImagem: null, _perder: () => perder(), _descartar: () => motor.descartar() });
 
   const scene = new Scene();
   const pivo = new Group(); // gira em torno do centro do aparelho
@@ -236,6 +237,9 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   let desc = null, raiz = null, telas = [], fin = null;
   let dormindo = true, descartado = false, recuperando = false, vez = 0;
   let w = 0, h = 0, anim = null, raf = 0;
+  // margem da canvas em volta do host (px CSS), para o aparelho caber nela girando;
+  // pr = densidade da canvas (parado: dpr; girando, o palco pode pedir outra)
+  let mx = 0, my = 0, pr = dpr;
 
   async function montar(p) {
     const r = new WebGPURenderer({ antialias: true, alpha: true, device: p.device, forceWebGL: p.tipo === 'webgl2', powerPreference: 'high-performance' });
@@ -265,7 +269,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     device = p.device ?? null;
     luzDoRenderizador(r);
     r.setClearColor(0x000000, 0);
-    r.setPixelRatio(dpr);
+    r.setPixelRatio(pr);
     // WebGL: contexto perdido (o three avisa por aqui); WebGPU: device.lost abaixo
     r.onDeviceLost = () => r === renderer && perdeu();
     device?.lost.then(() => device === p.device && renderer === r && perdeu());
@@ -273,8 +277,8 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     canvas.className = 'motor';
     canvas.hidden = dormindo;
     canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
     host.append(canvas);
+    estilo();
     medir();
     grf.backend = r.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
   }
@@ -318,17 +322,27 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     else renderer?.backend.gl?.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
+  // a canvas cobre o host e a margem (mx, my) em volta
+  function estilo() {
+    if (canvas) canvas.style.cssText = `position:absolute;left:${-mx}px;top:${-my}px;width:calc(100% + ${2 * mx}px);height:calc(100% + ${2 * my}px);pointer-events:none`;
+  }
+
   function medir() {
     w = host.clientWidth;
     h = host.clientHeight;
     if (!renderer || !w || !h) return;
-    renderer.setSize(w, h, false);
-    // ortográfica de frente, justa no aparelho, no formato do host
+    renderer.setSize(w + 2 * mx, h + 2 * my, false);
+    // ortográfica de frente, justa no aparelho, no formato do host; a margem
+    // estende a vista sem mudar a escala (o aparelho fica no mesmo lugar)
     const aspecto = w / h;
-    const hx = desc?.esticar ? meia.x : Math.max(meia.x, meia.y * aspecto), hy = desc?.esticar ? meia.y : hx / aspecto;
+    const hx0 = desc?.esticar ? meia.x : Math.max(meia.x, meia.y * aspecto), hy0 = desc?.esticar ? meia.y : hx0 / aspecto;
+    const hx = (hx0 * (w + 2 * mx)) / w, hy = (hy0 * (h + 2 * my)) / h;
     camera.left = -hx; camera.right = hx; camera.top = hy; camera.bottom = -hy;
-    camera.near = 0.01; camera.far = meia.raio * 4 + 20;
-    camera.position.set(0, 0, meia.raio * 2 + 10);
+    // profundidade justa na esfera do aparelho: com 0,01 a 20 m, o recorte e a faixa
+    // de baixo (planos quase no mesmo z) brigavam ("z-fighting") com o aparelho inclinado
+    const dist = meia.raio * 2 + 10;
+    camera.near = dist - meia.raio * 1.2; camera.far = dist + meia.raio * 1.2;
+    camera.position.set(0, 0, dist);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -362,7 +376,10 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   function quadro(agora) {
     const a = anim;
     const t = Math.min(1, Math.max(0, (agora - a.t0) / a.ms));
-    lerpPose(a.de, a.para, a.ease(t), atual);
+    const e = a.ease(t);
+    lerpPose(a.de, a.para, e, atual);
+    // quem anima ajusta a pose deste quadro e acompanha (o palco prende a tela)
+    a.aCada?.(e, atual);
     desenhar();
     if (t < 1) return void (raf = requestAnimationFrame(quadro));
     raf = 0;
@@ -388,6 +405,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   }
 
   const motor = {
+    host,
     async carregar(d) {
       const minha = ++vez;
       parar();
@@ -440,7 +458,8 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
         telas[0].add(r);
       }
       if (d.tela.bordaDeBaixo) {
-        const f = faixaDeBaixo(raiz, telas, d.tela.bordaDeBaixo, bt, zFrente);
+        // um pouco atrás do recorte (que passa por cima dela) e ainda à frente do vidro
+        const f = faixaDeBaixo(raiz, telas, d.tela.bordaDeBaixo, bt, zFrente - s.z * 0.001);
         f ? telas[0].add(f) : console.warn('motor: borda de baixo não achada: ' + d.tela.bordaDeBaixo.material);
       }
       pintar();
@@ -454,6 +473,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       if (!dormindo && !anim) desenhar();
     },
     tema(escuro) {
+      grf.tema = escuro ? 'escuro' : 'claro';
       telaMat.color.setScalar(escuro ? 0 : BRANCO);
       if (!dormindo && !anim) desenhar();
     },
@@ -462,15 +482,17 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       Object.assign(atual, p);
       desenhar();
     },
-    // cancelável: uma chamada nova (ou pose, dormir, descartar) rejeita a anterior com AbortError
-    animar(de, para, ms, ease) {
+    // cancelável: uma chamada nova (ou pose, dormir, descartar) rejeita a anterior com AbortError.
+    // aCada(e, pose): a cada quadro, depois da interpolação e antes do desenho (e = ease(t))
+    animar(de, para, ms, ease, aCada) {
       parar();
       if (reduzir.matches || !(ms > 0)) {
         motor.pose(para); // sem giro animado: troca num quadro só
+        aCada?.(1, atual);
         return Promise.resolve();
       }
       return new Promise((res, rej) => {
-        anim = { de, para, ms, ease, t0: performance.now(), res, rej };
+        anim = { de, para, ms, ease, aCada, t0: performance.now(), res, rej };
         grf.desenhando = true;
         raf = requestAnimationFrame(quadro);
       });
@@ -485,9 +507,18 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       // por drawImage, que copia na hora. Atenção: no Chromium do Linux com
       // --enable-features=Vulkan, toda leitura de canvas 2D volta transparente
       // (até putImageData); com só --enable-unsafe-webgpu, funciona.
-      const k = new OffscreenCanvas(canvas.width, canvas.height);
-      k.getContext('2d').drawImage(canvas, 0, 0);
+      let k;
+      if (!mx && !my) {
+        k = new OffscreenCanvas(canvas.width, canvas.height);
+        k.getContext('2d').drawImage(canvas, 0, 0);
+      } else {
+        // com margem: só a parte do host
+        const s = canvas.width / (w + 2 * mx);
+        k = new OffscreenCanvas(Math.round(w * s), Math.round(h * s));
+        k.getContext('2d').drawImage(canvas, mx * s, my * s, w * s, h * s, 0, 0, k.width, k.height);
+      }
       const img = k.transferToImageBitmap();
+      grf._ultimaImagem?.close(); // a anterior já foi usada (o palco copia na hora)
       grf._ultimaImagem = img;
       return img;
     },
@@ -498,10 +529,22 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       for (let i = 0; i < 4; i++) {
         v.copy(cantosLocais[i]).applyMatrix4(telas[0].matrixWorld).project(camera);
         const q = cantos[CANTOS[i]];
-        q[0] = ((v.x + 1) / 2) * w;
-        q[1] = ((1 - v.y) / 2) * h;
+        q[0] = ((v.x + 1) / 2) * (w + 2 * mx) - mx;
+        q[1] = ((1 - v.y) / 2) * (h + 2 * my) - my;
       }
       return cantos;
+    },
+    // margem da canvas em volta do host (px CSS) e densidade; 0, 0 = só o host.
+    // Redimensiona a canvas (ela fica em branco): desenhe antes de mostrar.
+    margem(x = 0, y = 0, densidade = dpr) {
+      if (x === mx && y === my && densidade === pr) return;
+      mx = x;
+      my = y;
+      pr = densidade;
+      renderer?.setPixelRatio(pr);
+      estilo();
+      medir();
+      if (!dormindo && !anim) desenhar();
     },
     dormir() {
       parar();
