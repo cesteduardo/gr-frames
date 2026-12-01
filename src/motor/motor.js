@@ -4,9 +4,17 @@
 // usa chama acordar() para mostrar. Sem placa de vídeo de verdade, criarMotor
 // devolve null e o app fica com o aparelho de CSS da 2.6.
 //
-// Aparelho = { id, glb, tela: { no, w, h }, materiais: (fin) => { [material]: props }, poses? }
-//   glb vazio: aparelho mínimo de teste, só o plano da tela (tela.w × tela.h).
-import { WebGPURenderer, Scene, Group, Mesh, PlaneGeometry, MeshBasicMaterial, OrthographicCamera, Box3, Vector3, Quaternion } from 'three/webgpu';
+// Aparelho = { id, glb, tela: { no, w, h, recorte? }, esticar?, materiais: (fin) => { [material]: props }, poses? }
+//   glb: relativo a este arquivo (assets/); vazio = aparelho mínimo de teste, só o
+//     plano da tela (tela.w × tela.h).
+//   tela.recorte: a tela sai transparente, com os furos dela (ilha, câmera)
+//     preenchidos, como o vão das molduras de foto da 2.6; o HTML aparece por baixo.
+//   tela.bordaDeBaixo: { material, alem }: no trecho reto de baixo, a borda fica
+//     preta da tela até a borda de baixo desse material, mais `alem` metros (o
+//     evenBottomBezel do render.ts: a antena de baixo não entra na borda).
+//   esticar: a caixa do modelo ocupa o host inteiro, nos dois eixos (a moldura de
+//     foto da 2.6 também é esticada pelo CSS); senão, a caixa cabe no host.
+import { WebGPURenderer, Scene, Group, Mesh, PlaneGeometry, MeshBasicMaterial, OrthographicCamera, Box3, Vector2, Vector3, Quaternion, Matrix4, BufferGeometry, Float32BufferAttribute, ShapeUtils, NoBlending, DoubleSide } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -14,6 +22,7 @@ import { FRENTE, lerpPose } from './pose.js';
 import { carregarEstudio, luzDoRenderizador, luzDaCena } from './estudio.js';
 
 export { FRENTE };
+export { IPHONE } from './aparelhos/iphone.js';
 
 const GRAU = Math.PI / 180;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,6 +104,97 @@ function deFrente(raiz, telas) {
     raiz.quaternion.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2));
     raiz.updateMatrixWorld(true);
   }
+}
+
+// recorte da tela: o contorno de fora das malhas da tela, cheio (os furos da ilha e
+// da câmera entram), como o fillHoles do render.ts. Com o aparelho de frente, a
+// tela olha para +Z: o contorno é achado no plano XY e o recorte fica em z, rente
+// à frente do vidro (com teste de profundidade: de costas, o corpo o esconde), no
+// espaço da 1ª malha da tela.
+function recorteDaTela(telas, z) {
+  const pontos = new Map(), arestas = new Map(), p = new Vector3();
+  const chave = (x, y) => Math.round(x * 1e6) + ',' + Math.round(y * 1e6);
+  for (const m of telas) {
+    const pos = m.geometry.attributes.position, idx = m.geometry.index, n = idx ? idx.count : pos.count;
+    for (let t = 0; t + 2 < n; t += 3) {
+      const ks = [0, 1, 2].map((k) => {
+        p.fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(m.matrixWorld);
+        const c = chave(p.x, p.y);
+        if (!pontos.has(c)) pontos.set(c, new Vector2(p.x, p.y));
+        return c;
+      });
+      if (ks[0] === ks[1] || ks[1] === ks[2] || ks[0] === ks[2]) continue;
+      for (let k = 0; k < 3; k++) {
+        const a = ks[k], b = ks[(k + 1) % 3], e = a < b ? a + '|' + b : b + '|' + a;
+        arestas.set(e, (arestas.get(e) || 0) + 1);
+      }
+    }
+  }
+  // arestas de borda (de um triângulo só) encadeadas em voltas; fica a de maior área
+  const viz = new Map();
+  for (const [e, c] of arestas) {
+    if (c !== 1) continue;
+    const [a, b] = e.split('|');
+    (viz.get(a) || viz.set(a, []).get(a)).push(b);
+    (viz.get(b) || viz.set(b, []).get(b)).push(a);
+  }
+  const visto = new Set();
+  let melhor = null, area = 0;
+  for (const ini of viz.keys()) {
+    if (visto.has(ini)) continue;
+    const volta = [];
+    for (let v = ini; v && !visto.has(v); v = viz.get(v).find((u) => !visto.has(u))) {
+      visto.add(v);
+      volta.push(pontos.get(v));
+    }
+    const a = Math.abs(ShapeUtils.area(volta));
+    if (volta.length > 2 && a > area) (melhor = volta), (area = a);
+  }
+  if (!melhor) return null;
+  const tris = ShapeUtils.triangulateShape(melhor, []);
+  const inv = new Matrix4().copy(telas[0].matrixWorld).invert();
+  const xyz = [];
+  for (const tri of tris) for (const i of tri) {
+    p.set(melhor[i].x, melhor[i].y, z).applyMatrix4(inv);
+    xyz.push(p.x, p.y, p.z);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(xyz, 3));
+  // escreve transparente por cima do vidro e da ilha do modelo: sem mistura e
+  // depois de tudo (o vidro também é transparente)
+  const mat = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: NoBlending, depthWrite: false });
+  const r = new Mesh(g, mat);
+  r.name = 'recorte da tela';
+  r.renderOrder = 1e9;
+  r.frustumCulled = false;
+  return r;
+}
+
+// borda preta de baixo igual em todo o trecho reto (20% a 80% da largura da tela):
+// uma faixa preta, rente à frente do vidro, do fim da tela até a borda de baixo
+// do material da borda. bt = caixa da tela no mundo.
+function faixaDeBaixo(raiz, telas, { material, alem = 0 }, bt, z) {
+  const b = new Box3(), v = new Vector3();
+  raiz.traverse((o) => {
+    if (!o.isMesh || ![].concat(o.material).some((m) => m.name === material)) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) b.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld));
+  });
+  if (b.isEmpty() || b.min.y >= bt.min.y) return null;
+  const w = bt.max.x - bt.min.x, x0 = bt.min.x + w * 0.2, x1 = bt.max.x - w * 0.2;
+  const y0 = b.min.y - alem, y1 = bt.min.y + (bt.min.y - b.min.y); // entra um pouco na tela: o recorte passa por cima
+  const inv = new Matrix4().copy(telas[0].matrixWorld).invert();
+  const xyz = [];
+  for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]]) {
+    v.set(x, y, z).applyMatrix4(inv);
+    xyz.push(v.x, v.y, v.z);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(xyz, 3));
+  const f = new Mesh(g, new MeshBasicMaterial({ color: 0x000000, side: DoubleSide }));
+  f.name = 'borda de baixo';
+  f.frustumCulled = false;
+  return f;
 }
 
 function liberarMaterial(m) {
@@ -225,7 +325,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     renderer.setSize(w, h, false);
     // ortográfica de frente, justa no aparelho, no formato do host
     const aspecto = w / h;
-    const hx = Math.max(meia.x, meia.y * aspecto), hy = hx / aspecto;
+    const hx = desc?.esticar ? meia.x : Math.max(meia.x, meia.y * aspecto), hy = desc?.esticar ? meia.y : hx / aspecto;
     camera.left = -hx; camera.right = hx; camera.top = hy; camera.bottom = -hy;
     camera.near = 0.01; camera.far = meia.raio * 4 + 20;
     camera.position.set(0, 0, meia.raio * 2 + 10);
@@ -332,8 +432,21 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       cantosLocais[2].set(bt.max.x, bt.min.y, bt.max.z);
       cantosLocais[3].set(bt.min.x, bt.min.y, bt.max.z);
       for (const c of cantosLocais) telas[0].worldToLocal(c);
+      // rente à frente do aparelho (o vidro), um pouco à frente para vencer a profundidade
+      const zFrente = b.max.z - b.getCenter(new Vector3()).z + s.z * 0.002;
+      if (d.tela.recorte) {
+        const r = recorteDaTela(telas, zFrente);
+        if (!r) throw new Error('motor: contorno da tela não achado: ' + d.tela.no);
+        telas[0].add(r);
+      }
+      if (d.tela.bordaDeBaixo) {
+        const f = faixaDeBaixo(raiz, telas, d.tela.bordaDeBaixo, bt, zFrente);
+        f ? telas[0].add(f) : console.warn('motor: borda de baixo não achada: ' + d.tela.bordaDeBaixo.material);
+      }
       pintar();
       medir();
+      // compila os shaders já, sem travar a página no 1º quadro
+      if (renderer) await renderer.compileAsync(scene, camera);
     },
     cor(f) {
       fin = f;
@@ -364,9 +477,17 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     },
     async congelar() {
       if (!renderer) throw new Error('motor sem placa');
+      // o host pode ter acabado de entrar na página (o ResizeObserver ainda não rodou)
+      if (host.clientWidth !== w || host.clientHeight !== h) medir();
+      if (!w || !h) throw new Error('motor: host sem tamanho');
       desenhar();
-      // no mesmo passo do desenho: depois a imagem da canvas pode não estar mais lá
-      const img = await createImageBitmap(canvas);
+      // no mesmo passo do desenho (depois a imagem da canvas pode não estar mais lá),
+      // por drawImage, que copia na hora. Atenção: no Chromium do Linux com
+      // --enable-features=Vulkan, toda leitura de canvas 2D volta transparente
+      // (até putImageData); com só --enable-unsafe-webgpu, funciona.
+      const k = new OffscreenCanvas(canvas.width, canvas.height);
+      k.getContext('2d').drawImage(canvas, 0, 0);
+      const img = k.transferToImageBitmap();
       grf._ultimaImagem = img;
       return img;
     },
@@ -414,7 +535,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   async function lerGlb(url) {
     const ktx2 = new KTX2Loader().setTranscoderPath(new URL('basis/', import.meta.url).href).detectSupport(renderer);
     try {
-      const gltf = await new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
+      const gltf = await new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(url, import.meta.url).href);
       return gltf.scene;
     } finally {
       ktx2.dispose();

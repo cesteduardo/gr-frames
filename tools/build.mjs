@@ -45,5 +45,11 @@ if (!(hdrW <= 1024)) { console.error(`estudio.hdr com ${hdrW} px de largura (má
 fs.writeFileSync(path.join(out, 'assets/estudio.hdr'), hdr);
 // transcodificador das texturas KTX2 dos modelos (Basis Universal, Apache 2.0)
 fs.cpSync(path.join(root, 'tools/render/basis'), path.join(out, 'assets/basis'), { recursive: true });
+// modelos do motor (tools/modelos/preparar.mjs grava em app/assets/modelos, até 4 MB cada)
+const modelos = path.join(root, 'app/assets/modelos');
+for (const f of fs.readdirSync(modelos)) {
+  if (fs.statSync(path.join(modelos, f)).size > 4 * 1024 * 1024) { console.error(`modelo ${f} passou de 4 MB`); process.exit(1); }
+}
+if (path.resolve(out) !== path.join(root, 'app')) fs.cpSync(modelos, path.join(out, 'assets/modelos'), { recursive: true });
 console.log(`motor.js ${(moJs.length / 1024).toFixed(0)} KB (gzip ${(zlib.gzipSync(moJs).length / 1024).toFixed(0)} KB)`);
 console.log(`build ${version}: app.min.js ${(minJs.length / 1024).toFixed(0)} KB · style.min.css ${(minCss.length / 1024).toFixed(0)} KB`);

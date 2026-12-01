@@ -14,16 +14,9 @@ import { serve } from '../serve.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.resolve(here, '../../app/assets/frames');
 
-// cores do acabamento: as mesmas de DEVICES.iphone (swatch), em src/app.js
-const FINISHES = { Silver: '#dbdbd9', Black: '#1d1d1f', Glacier: '#97a4b5', Burgundy: '#5e2a33', 'Cosmic Orange': '#f0894f', 'Deep Blue': '#3c4356' };
-
-// faixa de antena: o mesmo tom, um pouco mais escuro e menos saturado, com brilho
-// quase de metal (como o aro em volta). Clara demais, parece listra colada.
-const antenna = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  const l = 0.299 * r + 0.587 * g + 0.114 * b;
-  return '#' + [r, g, b].map((v) => Math.round((v + (l - v) * 0.25) * 0.88).toString(16).padStart(2, '0')).join('');
-};
+// cores do acabamento e faixa de antena: as mesmas do motor 3D (o iPhone ao vivo
+// e a moldura de foto não podem se separar)
+import { CORES as FINISHES, antenna, ANTENA } from '../../src/motor/aparelhos/iphone.js';
 
 await esbuild.build({ entryPoints: [path.join(here, 'render.ts')], bundle: true, format: 'esm', target: 'chrome110', outfile: path.join(here, 'render.js'), logLevel: 'warning' });
 const server = await serve(here, 4930);
@@ -49,7 +42,7 @@ for (const [name, color] of Object.entries(FINISHES)) {
     evenBottomBezel: true, // a antena de baixo não entra na borda preta
     tints: [
       { materials: ['Anodized_aluminum'], color },
-      { materials: ['Plastic_antena'], color: antenna(color), metalness: 0.85, roughness: 0.55 },
+      { materials: ['Plastic_antena'], color: antenna(color), ...ANTENA },
     ],
   });
   // a tela da foto precisa cair na .ip-screen (ver .ip-photo em src/style.css)

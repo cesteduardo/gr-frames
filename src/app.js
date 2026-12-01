@@ -1116,6 +1116,8 @@ function hookLinks(e, t) {
 const stage = $("#stage"),
   holder = $("#holder"),
   deviceBox = $("#device");
+// iPhone do motor 3D (?motor=3d): ver o fim do arquivo
+let motor3d = null;
 let devEl = null,
   units = [],
   focused = null;
@@ -2804,6 +2806,7 @@ function setFinish(e, t) {
   for (const [a, n] of Object.entries(finishVars(e, t)))
     devEl.style.setProperty(a, n);
   e === "duo" && d3?.setFinish(t);
+  motor3d?.sincronizar();
 }
 function startUrl() {
   return (
@@ -7052,23 +7055,75 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
   );
 // motor 3D (3.0, em obras): só com ?motor=3d ou prefs.motor = "3d"; sem isso,
 // nada do motor é baixado. Sem placa de vídeo, fica o aparelho de CSS.
-// Por enquanto, sem aparelho 3D: desenha só o plano da tela, num quadro com a
-// canvas dormindo (o aparelho de CSS continua o mesmo).
+// Por enquanto só o iPhone vem do motor: um quadro de frente, congelado numa
+// imagem (img.motor-parado), toma o lugar da foto da .ip-photo e gira e amplia
+// (Pro Max) junto com o .ip-body, como a foto da 2.6. O site, a ilha e as barras do
+// HTML continuam por baixo, pelo recorte da tela. A canvas fica dormindo. Na troca
+// de cor, a foto da 2.6 volta na hora e a imagem nova entra quando fica pronta.
 (/[?&]motor=3d\b/.test(location.search) || prefs.motor === "3d") &&
   window.addEventListener("load", () =>
     import("./assets/motor.js?v=" + APP_VERSION)
       .then(async (m) => {
-        const motor = await m.criarMotor(devEl, { dpr: devicePixelRatio || 1 });
+        // nitidez da imagem parada: o dobro da tela (a foto da 2.6 é 3×), até 3×
+        const host = document.createElement("div"),
+          img = new Image(),
+          motor = await m.criarMotor(host, { dpr: Math.min(3, 2 * (devicePixelRatio || 1)) });
         if (!motor) return;
+        host.className = "motor-host";
+        img.className = "motor-parado";
+        img.alt = "";
+        img.hidden = !0;
+        host.append(img);
+        let vez = 0;
+        const desligar = () => {
+            motor3d = null;
+            vez++;
+            host.remove();
+            devEl?.classList.remove("motor3d");
+            motor.descartar();
+          },
+          congelar = async (cor) => {
+            const minha = ++vez;
+            motor.cor(cor);
+            motor.pose(m.FRENTE);
+            const b = await motor.congelar(),
+              k = document.createElement("canvas");
+            ((k.width = b.width), (k.height = b.height), k.getContext("2d").drawImage(b, 0, 0));
+            const blob = await new Promise((r) => k.toBlob(r, "image/png")),
+              url = URL.createObjectURL(blob),
+              pre = new Image();
+            pre.src = url;
+            await pre.decode();
+            if (minha !== vez) return URL.revokeObjectURL(url);
+            const velha = img.src;
+            ((img.src = url), (img.dataset.cor = cor));
+            velha && URL.revokeObjectURL(velha);
+            motor3d?.sincronizar();
+          };
+        host.addEventListener("motor:perdido", desligar);
         try {
-          await motor.carregar({ id: "estudio", glb: "", tela: { no: "tela", w: devEl.offsetWidth, h: devEl.offsetHeight }, materiais: () => ({}) });
-          motor.tema(devEl.classList.contains("os-dark"));
-          motor.pose(m.FRENTE);
-          await motor.congelar();
+          await motor.carregar(m.IPHONE);
         } catch (e) {
           motor.descartar(); // sem canvas escondida, contexto vivo nem ResizeObserver
           throw e;
         }
+        motor3d = {
+          // chamado a cada setFinish (troca de cor e de aparelho): põe a imagem
+          // parada no iPhone de agora, ou tira; cor nova, congela de novo
+          sincronizar() {
+            const f = prefs.device === "iphone" && devEl?.querySelector(".ip-photo"),
+              cor = prefs.finish[finishKey("iphone")];
+            if (!f) return void host.remove();
+            host.parentNode !== f && f.prepend(host);
+            const pronta = img.dataset.cor === cor;
+            ((img.hidden = !pronta), devEl.classList.toggle("motor3d", pronta));
+            pronta ||
+              congelar(cor).catch((e) => {
+                (console.warn("motor 3D", e), motor3d && desligar());
+              });
+          },
+        };
+        motor3d.sincronizar();
       })
       .catch((e) => console.warn("motor 3D", e)),
   );

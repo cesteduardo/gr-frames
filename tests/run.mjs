@@ -281,13 +281,17 @@ await test('motor: placa perdida volta sozinha', async () => {
   await q.goto(BASE + '?motor=3d');
   // o app desenha um quadro e congela: a primeira imagem parada diz que já desenhou
   await q.waitForFunction(() => window.grfMotor?._ultimaImagem && document.querySelector('.dev canvas.motor'), null, { timeout: 15000 });
-  // pixel do meio da canvas do motor (a nova, não a da placa perdida)
+  // pixel da canvas do motor (a nova, não a da placa perdida): o mais opaco da
+  // linha do meio (no iPhone o meio é a tela, recortada e transparente)
   const centro = () => q.evaluate(async () => {
     const c = document.querySelector('.dev canvas.motor:not([data-velha])');
     if (!c || !c.width || !window.grfMotor.backend) return null;
     const b = await createImageBitmap(c), k = new OffscreenCanvas(b.width, b.height).getContext('2d');
     k.drawImage(b, 0, 0);
-    return [...k.getImageData(b.width >> 1, b.height >> 1, 1, 1).data];
+    const d = k.getImageData(0, b.height >> 1, b.width, 1).data;
+    let m = 0;
+    for (let i = 7; i < d.length; i += 4) if (d[i] > d[m + 3]) m = i - 3;
+    return [...d.slice(m, m + 4)];
   });
   ok((await centro())?.[3] > 0, 'antes de perder, a canvas não desenha: ' + JSON.stringify(await centro()));
   await q.evaluate(() => { document.querySelector('.dev canvas.motor').dataset.velha = '1'; grfMotor._perder(); });
@@ -319,6 +323,74 @@ await test('motor: descartado no meio da volta, não sobra nada', async () => {
   ok(r[0] === 0 && r[1] === null, 'sobrou: ' + JSON.stringify(r));
   ok(!q.errors.length, q.errors.join(' | '));
   await q.context().close();
+});
+// iPhone no motor (3.0): parado e de frente, a imagem congelada tem que bater com a
+// moldura de foto da 2.6 (assets/frames/iphone-*.webp) na área do corpo
+const motorIphone = async () => {
+  const q = await page();
+  await q.goto(BASE + '?motor=3d');
+  await q.waitForSelector('.dev img.motor-parado[data-cor]', { timeout: 30000 });
+  return q;
+};
+// diferença média por canal (0 a 255) entre a imagem congelada e a moldura, as duas
+// na escala da congelada e sobre o mesmo fundo cinza; máscara: alfa da moldura > 0
+// e fora do retângulo da tela (1205 × 2612 em 67,56 na moldura de 1339 × 2724)
+const difMoldura = (q, cor) => q.evaluate(async (cor) => {
+  const b = window.grfMotor._ultimaImagem, W = b.width, H = b.height;
+  const img = new Image();
+  img.src = 'assets/frames/iphone-' + cor.toLowerCase().replace(/\s+/g, '-') + '.webp';
+  await img.decode();
+  const ler = (fundo, src) => {
+    const k = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
+    if (fundo) { k.fillStyle = '#808080'; k.fillRect(0, 0, W, H); }
+    k.drawImage(src, 0, 0, W, H);
+    return k.getImageData(0, 0, W, H).data;
+  };
+  const m = ler(true, b), f = ler(true, img), a = ler(false, img);
+  const sx = W / 1339, sy = H / 2724, x0 = (67 - 3) * sx, x1 = (67 + 1205 + 3) * sx, y0 = (56 - 3) * sy, y1 = (56 + 2612 + 3) * sy;
+  let soma = 0, n = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (!a[i + 3] || (x >= x0 && x <= x1 && y >= y0 && y <= y1)) continue;
+    soma += Math.abs(m[i] - f[i]) + Math.abs(m[i + 1] - f[i + 1]) + Math.abs(m[i + 2] - f[i + 2]);
+    n++;
+  }
+  return { dif: +(soma / n / 3).toFixed(2), px: n, tam: [W, H], backend: window.grfMotor.backend };
+}, cor);
+await test('motor iPhone: de frente, igual à moldura da 2.6', async () => {
+  const q = await motorIphone();
+  try {
+    for (const cor of ['Silver', 'Black', 'Cosmic Orange']) {
+      await q.click(`#swatches button[title="${cor}"]`);
+      await q.waitForSelector(`.dev img.motor-parado[data-cor="${cor}"]`, { timeout: 15000 });
+      const r = await difMoldura(q, cor);
+      console.log(`      ${cor}: ${JSON.stringify(r)}`);
+      ok(r.px > 10000 && r.dif <= 4, `${cor}: diferença média ${r.dif} (máximo 4) em ${r.px} px`);
+    }
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor iPhone: o site ocupa a tela certa', async () => {
+  const q = await motorIphone();
+  try {
+    const f = await frameFits(q);
+    ok(f.iw === f.vp, `o site recebe ${f.iw} pt, devia ser ${f.vp}`);
+    ok(Math.abs(f.fw - f.vw) <= 2, `iframe ${f.fw}px numa tela de ${f.vw}px`);
+    await noLeftovers(q);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor iPhone: parado, sem canvas viva', async () => {
+  const q = await motorIphone();
+  try {
+    await q.waitForTimeout(1000);
+    const r = await q.evaluate(() => {
+      const c = document.querySelector('.dev canvas.motor'), i = document.querySelector('.dev img.motor-parado');
+      return [!!c && c.hidden, !!i && !i.hidden && i.offsetWidth > 0 && getComputedStyle(i).visibility !== 'hidden' && i.complete && i.naturalWidth > 0, window.grfMotor?.desenhando];
+    });
+    ok(r[0] && r[1] && r[2] === false, 'parado: ' + JSON.stringify(r));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
 });
 await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
 

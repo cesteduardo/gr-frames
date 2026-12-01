@@ -8,7 +8,9 @@ https://creativecommons.org/licenses/by/4.0/). As imagens do app são
 adaptações: vista de frente, tela recortada e cores do acabamento.
 
 - **iPhone 17 Pro**, por Ranguel. Corpo do iPhone 18 Pro e Pro Max, que têm as
-  mesmas medidas e botões.
+  mesmas medidas e botões. Usado nas molduras de foto e também como modelo 3D ao
+  vivo no app (motor 3D, assets/modelos/iphone-17-pro.glb), com as texturas
+  reduzidas e regravadas em WebP para o navegador e a tela trocada pela do app.
   https://sketchfab.com/3d-models/iphone-17-pro-4541aa8a28324b33a2baaf81d263aaec
 
 Versões otimizadas para navegador do projeto aberto mok
