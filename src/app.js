@@ -6388,7 +6388,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.6.1",
+const APP_VERSION = "2.6.2",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},
@@ -6960,10 +6960,12 @@ function presentMenu(e) {
     placeMenu(t, e));
 }
 $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
-// palco em WebGPU: luz de estúdio atrás dos aparelhos (?palco=css desliga;
-// ?palco=gpu liga mesmo com a placa em modo software, para teste)
+// palco em WebGPU: luz de estúdio atrás dos aparelhos. DESLIGADO por padrão
+// desde a 2.6.2: com a tela inteira em WebGPU por baixo, rolar o site travava
+// (Firefox 161: 24 quadros longos e até 233 ms em 4 s de rolagem; sem o palco,
+// nenhum). Só liga com ?palco=gpu, para teste.
 "gpu" in navigator &&
-  !/[?&]palco=css\b/.test(location.search) &&
+  /[?&]palco=gpu\b/.test(location.search) &&
   window.addEventListener("load", () =>
     import("./assets/palco.js")
       .then((m) => m.start({ force: /[?&]palco=gpu\b/.test(location.search) }))
