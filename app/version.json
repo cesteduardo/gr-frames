@@ -1,7 +1,15 @@
 {
- "version": "2.6.4",
+ "version": "2.6.5",
  "date": "2026-12-01",
  "history": [
+  {
+   "version": "2.6.5",
+   "date": "2026-12-01",
+   "notes": [
+    "Aparência separada: o botão da lua abre um menu com o tema do app (Claro ou Escuro) e o modo do aparelho e do site (Claro, Escuro ou Sistema). Dá para ver o site escuro com o app claro, e o contrário.",
+    "Sistema segue o computador, como um celular de verdade. A tecla A alterna o aparelho entre claro e escuro."
+   ]
+  },
   {
    "version": "2.6.4",
    "date": "2026-12-01",

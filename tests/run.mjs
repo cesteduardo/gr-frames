@@ -110,6 +110,26 @@ await test('Android deita (Pixel e Galaxy) com a largura certa e sem sobras', as
     ok(await p.evaluate(() => !prefs.androidLand && !devEl.classList.contains('land')), `${m} não voltou a ficar em pé`);
   }
 });
+await test('aparência: site escuro com o app claro, e tecla A', async () => {
+  await p.click('#deviceSeg [data-device="iphone"]'); await p.waitForTimeout(1500);
+  // regra de teste no site: o app reescreve as @media (prefers-color-scheme) do site
+  await p.evaluate(() => { const d = document.querySelector('.dev iframe').contentDocument, e = d.createElement('style'); e.textContent = '@media (prefers-color-scheme: dark){html{--grf-t:1}}@media (prefers-color-scheme: light){html{--grf-t:0}}'; d.head.append(e); applyScheme(focused); });
+  const st = () => p.evaluate(() => { const f = document.querySelector('.dev iframe'); return [document.body.classList.contains('dark'), devEl.classList.contains('os-dark'), f.contentWindow.getComputedStyle(f.contentDocument.documentElement).getPropertyValue('--grf-t').trim() === '1', prefs.scheme]; });
+  await p.click('#themeBtn'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !document.querySelector('#resMenu').hidden && !!document.querySelector('#devTheme')), 'menu de aparência não abriu');
+  await p.click('#devTheme .lg-opt[data-value="escuro"]'); await p.waitForTimeout(400);
+  let r = await st();
+  ok(!r[0] && r[1] && r[2] && r[3] === 'escuro', 'aparelho escuro, app claro: ' + JSON.stringify(r));
+  await p.click('#appTheme .lg-opt[data-value="escuro"]'); await p.waitForTimeout(800);
+  await p.click('#devTheme .lg-opt[data-value="claro"]'); await p.waitForTimeout(400);
+  r = await st();
+  ok(r[0] && !r[1] && !r[2] && r[3] === 'claro', 'app escuro, aparelho claro: ' + JSON.stringify(r));
+  await p.mouse.click(5, 450); await p.waitForTimeout(300);
+  await p.keyboard.press('a'); await p.waitForTimeout(400);
+  r = await st();
+  ok(r[1] && r[2] && r[3] === 'escuro', 'tecla A: ' + JSON.stringify(r));
+  await p.evaluate(() => { setScheme('sistema'); const d = document.querySelector('#darkTog'); d.checked = false; d.dispatchEvent(new Event('change')); }); await p.waitForTimeout(800);
+});
 await test('Duo abre e fecha, em pé e deitado, sem sobras', async () => {
   await p.click('#deviceSeg [data-device="duo"]'); await p.waitForTimeout(1500);
   for (const land of [false, true]) {

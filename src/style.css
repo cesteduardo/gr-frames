@@ -6710,3 +6710,26 @@ body.d3-on .readout {
 html.gpu-stage body {
   background: none;
 }
+/* botão de Aparência: é um botão de menu com a cara dos interruptores */
+button.itog {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+.itog.on {
+  color: var(--ink);
+  background: var(--knob);
+  box-shadow: var(--knob-sh);
+}
+button.itog:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+/* a pílula de vidro nos menus: o .resmenu button empilha o conteúdo em
+   coluna (rótulo + descrição) e deixava o texto da pílula colado no alto */
+.resmenu .lg-opt {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}

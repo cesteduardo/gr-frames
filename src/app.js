@@ -699,6 +699,7 @@ const macMenuRight = () =>
       chrome: !0,
       glare: !0,
       dark: matchMedia("(prefers-color-scheme: dark)").matches,
+      scheme: "sistema",
       zoom: "fit",
       last: null,
     },
@@ -721,6 +722,7 @@ const macMenuRight = () =>
     "ipadLand",
     "iphoneLand",
     "androidLand",
+    "scheme",
     "res",
     "model",
     "free",
@@ -1132,6 +1134,14 @@ function srcOf(e = focused) {
     return e.frame.src;
   }
 }
+/* Aparência do aparelho (barras do sistema e do navegador, e o
+   prefers-color-scheme que o site recebe), separada do tema do app.
+   "sistema" segue o computador, como um celular de verdade. */
+const SYS_DARK = matchMedia("(prefers-color-scheme: dark)"),
+  SCHEMES = ["claro", "escuro", "sistema"],
+  devDark = () =>
+    prefs.scheme === "escuro" ||
+    (prefs.scheme !== "claro" && SYS_DARK.matches);
 /* chave de "deitado" de cada aparelho que gira */
 const landKey = (e = prefs.device) =>
     e === "duo"
@@ -1764,7 +1774,7 @@ function duoGhost3d(e, t, a) {
   const s = document.createElement("iframe");
   ((s.tabIndex = -1),
     s.setAttribute("aria-hidden", "true"),
-    (s.style.colorScheme = prefs.dark ? "dark" : "light"),
+    (s.style.colorScheme = devDark() ? "dark" : "light"),
     $(".viewport", o)?.append(s),
     deviceBox.append(o));
   const i = { el: o, frame: s, open: t, ready: null };
@@ -2620,7 +2630,7 @@ function buildDevice({ defer: e = !1, keepOld: t = !1 } = {}) {
     setFinish(o, r[f]),
     devEl.classList.toggle("no-chrome", !prefs.chrome),
     devEl.classList.toggle("no-glare", !prefs.glare),
-    devEl.classList.toggle("os-dark", !!prefs.dark),
+    devEl.classList.toggle("os-dark", devDark()),
     (units = (
       devEl.classList.contains("unit")
         ? [devEl]
@@ -2639,7 +2649,7 @@ function buildDevice({ defer: e = !1, keepOld: t = !1 } = {}) {
           "allow",
           "autoplay; fullscreen; clipboard-write; encrypted-media; picture-in-picture",
         ),
-        (b.frame.style.colorScheme = prefs.dark ? "dark" : "light"),
+        (b.frame.style.colorScheme = devDark() ? "dark" : "light"),
         (b.frame.title = "Site no " + devName(o)),
         (b.frame.style.opacity = "0"),
         b.frame.addEventListener("load", () => {
@@ -2747,7 +2757,7 @@ function syncControls() {
 }
 const SCHEME_ORIG = new WeakMap();
 function applyScheme(e) {
-  const t = !!prefs.dark;
+  const t = devDark();
   e.frame.style.colorScheme = t ? "dark" : "light";
   let a;
   try {
@@ -2794,7 +2804,8 @@ function applyScheme(e) {
 }
 function setDark() {
   (document.body.classList.toggle("dark", !!prefs.dark),
-    devEl?.classList.toggle("os-dark", !!prefs.dark));
+    devEl?.classList.toggle("os-dark", devDark()),
+    syncTheme());
   for (const e of units)
     (applyScheme(e),
       setTimeout(() => {
@@ -3130,7 +3141,7 @@ function readTint(e) {
       if ((a.remove(), n)) return n;
     }
     return prefs.device === "android"
-      ? prefs.dark
+      ? devDark()
         ? { r: 31, g: 31, b: 31, a: 1 }
         : { r: 255, g: 255, b: 255, a: 1 }
       : colorAt(e, 2);
@@ -3151,7 +3162,7 @@ function colorAtX(e, t, a) {
       if (s && s.a > 0.5) return s;
     }
   } catch {}
-  return prefs.dark
+  return devDark()
     ? { r: 28, g: 28, b: 30, a: 1 }
     : { r: 255, g: 255, b: 255, a: 1 };
 }
@@ -3162,7 +3173,7 @@ function hexDark(e) {
 }
 function applyBottom(e = focused) {
   if (!e || !isTouch(prefs.device)) return;
-  let t = prefs.dark ? { r: 28, g: 28, b: 30 } : { r: 255, g: 255, b: 255 };
+  let t = devDark() ? { r: 28, g: 28, b: 30 } : { r: 255, g: 255, b: 255 };
   try {
     const n = e.frame.contentDocument;
     n && (t = colorAt(n, n.documentElement.clientHeight - 3));
@@ -3198,10 +3209,10 @@ function applyTint(e, t = focused) {
   ((t.tint = e),
     (e =
       e ||
-      (prefs.dark ? { r: 28, g: 28, b: 30 } : { r: 255, g: 255, b: 255 })));
+      (devDark() ? { r: 28, g: 28, b: 30 } : { r: 255, g: 255, b: 255 })));
   const a = isDark(e);
   t.el.style.setProperty("--tint", `rgb(${e.r},${e.g},${e.b})`);
-  let n = prefs.dark ? { r: 28, g: 28, b: 30 } : { r: 255, g: 255, b: 255 };
+  let n = devDark() ? { r: 28, g: 28, b: 30 } : { r: 255, g: 255, b: 255 };
   try {
     const o = t.frame.contentDocument,
       s = o.defaultView;
@@ -3581,8 +3592,8 @@ function menuFor(e, t) {
           fn: () => $("#chromeTog").click(),
         },
         {
-          label: prefs.dark ? "Apar\xEAncia clara" : "Apar\xEAncia escura",
-          fn: () => $("#darkTog").click(),
+          label: devDark() ? "Apar\xEAncia clara" : "Apar\xEAncia escura",
+          fn: () => flipScheme(),
         },
       ],
     },
@@ -4186,6 +4197,7 @@ async function activate(e) {
     ($("#glareTog").checked = prefs.glare),
     ($("#darkTog").checked = prefs.dark),
     document.body.classList.toggle("dark", !!prefs.dark),
+    syncTheme(),
     buildDevice()),
     (prefs.last = { id: e.id }),
     savePrefs(),
@@ -4436,6 +4448,13 @@ const tog = (e, t, a) => {
         ));
   }),
   document.body.classList.toggle("dark", prefs.dark),
+  ($("#themeBtn").onclick = (e) => themeMenu(e.currentTarget)),
+  SYS_DARK.addEventListener(
+    "change",
+    () => prefs.scheme === "sistema" && setDark(),
+  ),
+  SCHEMES.includes(prefs.scheme) || (prefs.scheme = "sistema"),
+  syncTheme(),
   ($("#reloadBtn").onclick = () => reloadFrame()));
 let glareRaf = 0,
   glareX = 0.5,
@@ -5046,6 +5065,61 @@ function comboMenu(e) {
     ($("#comboGo").onclick = () => {
       ((t.hidden = !0), exportCombo());
     }),
+    placeMenu(t, e));
+}
+function setScheme(e) {
+  SCHEMES.includes(e) && ((prefs.scheme = e), savePrefs(), setDark());
+}
+const flipScheme = () => setScheme(devDark() ? "claro" : "escuro");
+function syncTheme() {
+  const e = $("#themeBtn");
+  e &&
+    (e.classList.toggle("on", !!prefs.dark || devDark()),
+    (e.dataset.tip = `Apar\xEAncia: app ${prefs.dark ? "escuro" : "claro"}, aparelho ${prefs.scheme === "sistema" ? "como o sistema" : prefs.scheme}`));
+  const t = $("#resMenu");
+  t &&
+    !t.hidden &&
+    t.dataset.for === "theme" &&
+    (t.querySelectorAll("#devTheme .lg-opt").forEach((a) => {
+      const n = a.dataset.value === prefs.scheme;
+      (a.classList.toggle("on", n),
+        a.setAttribute("aria-checked", n ? "true" : "false"));
+    }),
+    $("#devTheme")._lg?.place(!0));
+}
+function themeMenu(e) {
+  const t = $("#resMenu");
+  if (!t.hidden && t.dataset.for === "theme") {
+    t.hidden = !0;
+    return;
+  }
+  ((t.dataset.for = "theme"),
+    (t.innerHTML = `<div class="em-t">App</div><div class="lgseg em-seg" id="appTheme"></div>
+    <div class="em-t">Aparelho e site</div><div class="lgseg em-seg" id="devTheme"></div>
+    <p class="em-note">O site recebe o modo do aparelho. Sistema segue o computador. A tecla A alterna entre claro e escuro.</p>`),
+    LG.radios(
+      $("#appTheme"),
+      [
+        { value: "claro", label: "Claro" },
+        { value: "escuro", label: "Escuro" },
+      ],
+      prefs.dark ? "escuro" : "claro",
+      (a) => {
+        const n = $("#darkTog");
+        ((n.checked = a === "escuro"),
+          n.dispatchEvent(new Event("change")));
+      },
+    ),
+    LG.radios(
+      $("#devTheme"),
+      [
+        { value: "claro", label: "Claro" },
+        { value: "escuro", label: "Escuro" },
+        { value: "sistema", label: "Sistema" },
+      ],
+      prefs.scheme,
+      setScheme,
+    ),
     placeMenu(t, e));
 }
 function placeMenu(e, t) {
@@ -5743,7 +5817,7 @@ function setRes(e) {
     const t = $("#resMenu");
     !t.hidden &&
       !e.target.closest(
-        "#resMenu, #scaleBtn, #sizeBtn, #sideCombo, #sideVideo, #sidePresent",
+        "#resMenu, #scaleBtn, #sizeBtn, #sideCombo, #sideVideo, #sidePresent, #themeBtn",
       ) &&
       (t.hidden = !0);
   }),
@@ -5965,6 +6039,7 @@ function handleKey(e) {
     (e.key === "-" || e.key === "_") && zoomStep(-1),
     e.key === "0" && setZoom("fit"),
     (e.key === "l" || e.key === "L") && setLoupe(!loupeOn),
+    (e.key === "a" || e.key === "A") && flipScheme(),
     e.key === "?" && toggleKeys(),
     (e.key === "c" || e.key === "C") && setCompare(!compareOn),
     e.key === "Escape" &&
@@ -6254,7 +6329,7 @@ function setCompare(e) {
           : Object.keys(p.finishes)[0];
     for (const [h, b] of Object.entries(finishVars(m, p.finishes[u])))
       l.style.setProperty(h, b);
-    (l.classList.toggle("os-dark", !!prefs.dark),
+    (l.classList.toggle("os-dark", devDark()),
       l.classList.toggle("no-glare", !prefs.glare),
       l.classList.toggle("no-chrome", !prefs.chrome),
       l.querySelectorAll(".addr").forEach((h) => {
@@ -6408,7 +6483,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.6.4",
+const APP_VERSION = "2.6.5",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},

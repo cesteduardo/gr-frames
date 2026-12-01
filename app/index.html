@@ -15,7 +15,7 @@
 <link rel="icon" href="assets/Logo1-favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/Logo1-touch.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.min.css?v=2.6.4">
+<link rel="stylesheet" href="style.min.css?v=2.6.5">
 </head>
 <body>
 
@@ -170,7 +170,7 @@
       <div class="itogs" role="group" aria-label="Exibição">
         <label class="itog" data-tip="Navegador"><input type="checkbox" id="chromeTog" checked><svg data-sf="macwindow" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M2.5 7.5h15"/><circle cx="5.2" cy="5.5" r=".7" fill="currentColor" stroke="none"/><circle cx="7.4" cy="5.5" r=".7" fill="currentColor" stroke="none"/></svg><span class="sr">Barras do navegador e do sistema</span></label>
         <label class="itog" data-tip="Reflexo"><input type="checkbox" id="glareTog" checked><svg data-sf="sparkles" viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2.5" width="13" height="15" rx="2.5"/><path d="M6.5 9.5 10.5 5.5M6.5 13 13.5 6"/></svg><span class="sr">Reflexo do vidro</span></label>
-        <label class="itog" data-tip="Modo escuro"><input type="checkbox" id="darkTog"><svg data-sf="moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.2A6.5 6.5 0 0 1 7.8 4a6.5 6.5 0 1 0 8.2 8.2z"/></svg><span class="sr">Aparelho, site e fundo no modo escuro</span></label>
+        <button class="itog" id="themeBtn" type="button" data-tip="Aparência" aria-haspopup="menu"><svg data-sf="moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16 12.2A6.5 6.5 0 0 1 7.8 4a6.5 6.5 0 1 0 8.2 8.2z"/></svg><span class="sr">Aparência do app e do aparelho: claro ou escuro</span></button><input type="checkbox" id="darkTog" hidden>
       </div>
       <span class="sep" aria-hidden="true"></span>
       <div class="zoom" id="zoomBox" title="Zoom: Ctrl + roda do mouse, ou as teclas + e −. Arraste o fundo para mover.">
@@ -209,6 +209,7 @@
       <dt>S</dt><dd>Rolagem automática, na apresentação</dd>
       <dt>C</dt><dd>Comparar iPhone e MacBook ao vivo</dd>
       <dt>L</dt><dd>Lupa: ler em tamanho real</dd>
+      <dt>A</dt><dd>Aparelho e site no modo claro ou escuro</dd>
       <dt>T</dt><dd>Só a tela (Mac e MacBook)</dd>
       <dt>0</dt><dd>Ajustar e centralizar</dd>
       <dt>+ −</dt><dd>Zoom (ou Ctrl + roda do mouse)</dd>
@@ -228,12 +229,12 @@
 <div class="drop" id="drop" hidden><div class="drop__box">Solte a pasta para abrir<small>O site abre no aparelho escolhido.</small></div></div>
 
 <script src="config.js"></script>
-<script src="assets/sf-icons.js?v=2.6.4"></script>
-<script src="assets/liquid-glass.js?v=2.6.4"></script>
-<script src="assets/direct.js?v=2.6.4"></script>
-<script src="assets/exemplo.js?v=2.6.4"></script>
+<script src="assets/sf-icons.js?v=2.6.5"></script>
+<script src="assets/liquid-glass.js?v=2.6.5"></script>
+<script src="assets/direct.js?v=2.6.5"></script>
+<script src="assets/exemplo.js?v=2.6.5"></script>
 <!-- código do app, por assunto (o build junta e compacta tudo em app.min.js) -->
-<script src="app.min.js?v=2.6.4"></script>
-<script src="assets/busca.js?v=2.6.4"></script>
+<script src="app.min.js?v=2.6.5"></script>
+<script src="assets/busca.js?v=2.6.5"></script>
 </body>
 </html>
