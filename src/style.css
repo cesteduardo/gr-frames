@@ -1460,6 +1460,23 @@ body.dark .drop {
   left: 0;
   border-radius: 54px;
 }
+/* fechado: a sombra segue o contorno de verdade, o corpo (a partir de 12 px)
+   e a lombada da dobradiça (9 px para fora, 9 px mais curta em cima e embaixo).
+   Uma caixa só, de 4 px e altura inteira, desenhava uma placa clara atrás da
+   dobradiça nos cantos de cima e de baixo, onde não há metal. */
+.duo:not(.open) .dz-shade {
+  left: 12px;
+}
+.duo:not(.open) .dz-shade::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 9px;
+  bottom: 9px;
+  width: 14px;
+  border-radius: 9px 0 0 9px/22px 0 0 22px;
+  box-shadow: var(--studio);
+}
 .duo:not(.open) .dz-band {
   left: 12px;
 }
