@@ -27,7 +27,9 @@ async function page(opts = {}) {
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) p.errors.push(m.text().slice(0, 200)); });
   return p;
 }
+// SO=trecho: roda só os testes cujo nome tem o trecho (ex.: SO=motor npm test)
 async function test(name, fn) {
+  if (process.env.SO && !name.includes(process.env.SO)) return;
   const t0 = Date.now();
   try { await fn(); results.push([true, name, Date.now() - t0]); console.log(`  ✓ ${name}`); }
   catch (e) { results.push([false, name, Date.now() - t0, e.message]); console.log(`  ✗ ${name}\n      ${e.message.split('\n')[0]}`); }
@@ -244,6 +246,57 @@ await test('Duo em 3D: abre, dobra e sai sem sobras', async () => {
   ok(!(await p.$('#d3')), 'o 3D não saiu');
   ok(await p.evaluate(() => !!prefs.duoOpen) !== antes, 'o aparelho não voltou no estado do 3D');
   await noLeftovers(p);
+});
+// motor 3D (3.0): só com ?motor=3d; sem placa, fica o aparelho de CSS da 2.6
+await test('motor: liga com ?motor=3d e não carrega nada sem ele', async () => {
+  const q = await page(), pedidos = [];
+  q.on('request', r => pedidos.push(r.url()));
+  await q.goto(BASE); await q.waitForTimeout(2000);
+  ok(!pedidos.some(u => /assets\/(motor\.js|estudio\.hdr)/.test(u)), 'sem ?motor=3d baixou o motor');
+  await q.goto(BASE + '?motor=3d');
+  await q.waitForFunction(() => window.grfMotor?.backend, null, { timeout: 15000 }).catch(() => { });
+  const b = await q.evaluate(() => window.grfMotor?.backend);
+  ok(b === 'webgpu' || b === 'webgl2', 'backend: ' + b);
+  ok(!q.errors.length, q.errors.join(' | '));
+  await q.context().close();
+});
+await test('motor: sem placa, fica a 2.6', async () => {
+  const nb = await chromium.launch({ args: ['--disable-gpu', '--disable-software-rasterizer'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+  try {
+    const ctx = await nb.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.addInitScript(() => { delete Navigator.prototype.gpu; });
+    const q = await ctx.newPage(), erros = [], pedidos = [];
+    q.on('pageerror', e => erros.push(e.message));
+    q.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) erros.push(m.text().slice(0, 200)); });
+    q.on('request', r => pedidos.push(r.url()));
+    await q.goto(BASE + '?motor=3d'); await q.waitForTimeout(3000);
+    ok(pedidos.some(u => /assets\/motor\.js/.test(u)), 'o motor nem foi tentado');
+    const r = await q.evaluate(() => ['gpu' in navigator, !!document.querySelector('.dev canvas.motor'), (() => { const f = document.querySelector('.dev .ip-photo'); return !!f && f.offsetWidth > 0 && getComputedStyle(f).visibility !== 'hidden'; })()]);
+    ok(!r[0] && !r[1] && r[2], 'sem placa: ' + JSON.stringify(r));
+    ok(!erros.length, erros.join(' | '));
+  } finally { await nb.close().catch(() => { }); }
+});
+await test('motor: placa perdida volta sozinha', async () => {
+  const q = await page();
+  await q.goto(BASE + '?motor=3d');
+  // o app desenha um quadro e congela: a primeira imagem parada diz que já desenhou
+  await q.waitForFunction(() => window.grfMotor?._ultimaImagem && document.querySelector('.dev canvas.motor'), null, { timeout: 15000 });
+  // pixel do meio da canvas do motor (a nova, não a da placa perdida)
+  const centro = () => q.evaluate(async () => {
+    const c = document.querySelector('.dev canvas.motor:not([data-velha])');
+    if (!c || !c.width || !window.grfMotor.backend) return null;
+    const b = await createImageBitmap(c), k = new OffscreenCanvas(b.width, b.height).getContext('2d');
+    k.drawImage(b, 0, 0);
+    return [...k.getImageData(b.width >> 1, b.height >> 1, 1, 1).data];
+  });
+  ok((await centro())?.[3] > 0, 'antes de perder, a canvas não desenha: ' + JSON.stringify(await centro()));
+  await q.evaluate(() => { document.querySelector('.dev canvas.motor').dataset.velha = '1'; grfMotor._perder(); });
+  let px = null;
+  for (let i = 0; i < 20 && !(px?.[3] > 0); i++) { await q.waitForTimeout(100); px = await centro(); }
+  ok(px?.[3] > 0, 'em 2 s não voltou: ' + JSON.stringify([px, await q.evaluate(() => grfMotor.backend)]));
+  ok(await q.evaluate(() => document.querySelectorAll('.dev canvas.motor').length) === 1, 'sobrou canvas da placa perdida');
+  ok(!q.errors.length, q.errors.join(' | '));
+  await q.context().close();
 });
 await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
 

@@ -7050,6 +7050,23 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
       .then((m) => m.start({ force: /[?&]palco=gpu\b/.test(location.search) }))
       .catch((e) => console.warn("palco", e)),
   );
+// motor 3D (3.0, em obras): só com ?motor=3d ou prefs.motor = "3d"; sem isso,
+// nada do motor é baixado. Sem placa de vídeo, fica o aparelho de CSS.
+// Por enquanto, sem aparelho 3D: desenha só o plano da tela, num quadro com a
+// canvas dormindo (o aparelho de CSS continua o mesmo).
+(/[?&]motor=3d\b/.test(location.search) || prefs.motor === "3d") &&
+  window.addEventListener("load", () =>
+    import("./assets/motor.js?v=" + APP_VERSION)
+      .then(async (m) => {
+        const motor = await m.criarMotor(devEl, { dpr: devicePixelRatio || 1 });
+        if (!motor) return;
+        await motor.carregar({ id: "estudio", glb: "", tela: { no: "tela", w: devEl.offsetWidth, h: devEl.offsetHeight }, materiais: () => ({}) });
+        motor.tema(devEl.classList.contains("os-dark"));
+        motor.pose(m.FRENTE);
+        await motor.congelar();
+      })
+      .catch((e) => console.warn("motor 3D", e)),
+  );
 // percurso roteirizado de 60 s, para medir quadros e GPU (abra com ?percurso)
 /[?&]percurso\b/.test(location.search) &&
   window.addEventListener("load", () =>

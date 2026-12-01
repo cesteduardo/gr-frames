@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import fs from 'fs';
 import path from 'path';
 import * as esbuild from 'esbuild';
+import zlib from 'zlib';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // publica em ../GRB/frames (site da GR Brands) quando a pasta existe; senão, em app/
 const grb = path.resolve(root, '../GRB/frames');
@@ -29,4 +30,20 @@ for (const f of ['liquid-glass.js']) fs.writeFileSync(path.join(out, 'assets', f
 const d3 = await esbuild.build({ entryPoints: [path.join(root, 'src/duo3d.js')], bundle: true, format: 'esm', write: false, ...opts });
 fs.writeFileSync(path.join(out, 'assets/duo3d.js'), `/* GR Frames ${version} · Duo 3D · three.js (MIT) */\n` + d3.outputFiles[0].text);
 console.log(`duo3d.js ${(d3.outputFiles[0].text.length / 1024).toFixed(0)} KB`);
+// motor 3D (3.0, ?motor=3d): three/webgpu num módulo só, carregado só quando pedido.
+// Os addons importam 'three'; aqui 'three' vira o build WebGPU, para não levar o
+// three duas vezes (o WebGLRenderer clássico fica de fora).
+const threeWebgpu = path.join(root, 'node_modules/three/build/three.webgpu.js');
+const soWebgpu = { name: 'three-webgpu', setup: (b) => b.onResolve({ filter: /^three$/ }, () => ({ path: threeWebgpu })) };
+const mo = await esbuild.build({ entryPoints: [path.join(root, 'src/motor/motor.js')], bundle: true, format: 'esm', write: false, plugins: [soWebgpu], ...opts });
+const moJs = `/* GR Frames ${version} · motor 3D · three.js (MIT), meshoptimizer (MIT) */\n` + mo.outputFiles[0].text;
+fs.writeFileSync(path.join(out, 'assets/motor.js'), moJs);
+// luz de estúdio do motor: HDRI CC0 studio_small_09 (Poly Haven), até 1024 px de largura
+const hdr = fs.readFileSync(path.join(root, 'tools/render/hdri/studio_small_09.hdr'));
+const hdrW = +hdr.subarray(0, 200).toString('latin1').match(/\+X (\d+)/)?.[1];
+if (!(hdrW <= 1024)) { console.error(`estudio.hdr com ${hdrW} px de largura (máximo 1024)`); process.exit(1); }
+fs.writeFileSync(path.join(out, 'assets/estudio.hdr'), hdr);
+// transcodificador das texturas KTX2 dos modelos (Basis Universal, Apache 2.0)
+fs.cpSync(path.join(root, 'tools/render/basis'), path.join(out, 'assets/basis'), { recursive: true });
+console.log(`motor.js ${(moJs.length / 1024).toFixed(0)} KB (gzip ${(zlib.gzipSync(moJs).length / 1024).toFixed(0)} KB)`);
 console.log(`build ${version}: app.min.js ${(minJs.length / 1024).toFixed(0)} KB · style.min.css ${(minCss.length / 1024).toFixed(0)} KB`);

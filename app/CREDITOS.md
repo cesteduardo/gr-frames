@@ -26,7 +26,8 @@ https://polyhaven.com/a/studio_small_09
 ## Ícones e bibliotecas
 
 Material Symbols (Google, Apache 2.0) nos aparelhos Android; three.js (MIT) no
-Duo em 3D; html-to-image (MIT) na exportação.
+Duo em 3D e no motor 3D; meshoptimizer (MIT) e o transcodificador Basis Universal
+(Apache 2.0) no motor 3D; html-to-image (MIT) na exportação.
 
 Apple, iPhone, iPad, MacBook e Mac são marcas da Apple Inc. Pixel é marca do
 Google LLC e Galaxy é marca da Samsung Electronics. O GR Frames não tem relação

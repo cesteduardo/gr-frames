@@ -8,15 +8,15 @@ const mix = (a, b, t) => a + (b - a) * t;
 // interpola ângulos pelo caminho mais curto (de 350 a 10 passa por 0)
 const mixAngulo = (a, b, t) => a + (((b - a + 540) % 360 + 360) % 360 - 180) * t;
 
-export function lerpPose(a, b, t) {
-  return {
-    yaw: mixAngulo(a.yaw, b.yaw, t),
-    pitch: mixAngulo(a.pitch, b.pitch, t),
-    roll: mixAngulo(a.roll, b.roll, t),
-    land: t > 0.5 ? b.land : a.land,
-    lid: mix(a.lid, b.lid, t),
-    fold: mix(a.fold, b.fold, t),
-  };
+// out: objeto reaproveitado (o motor passa o mesmo a cada quadro, sem criar outro)
+export function lerpPose(a, b, t, out = {}) {
+  out.yaw = mixAngulo(a.yaw, b.yaw, t);
+  out.pitch = mixAngulo(a.pitch, b.pitch, t);
+  out.roll = mixAngulo(a.roll, b.roll, t);
+  out.land = t > 0.5 ? b.land : a.land;
+  out.lid = mix(a.lid, b.lid, t);
+  out.fold = mix(a.fold, b.fold, t);
+  return out;
 }
 
 // Resolve A·x = b (n×n) por eliminação de Gauss com pivô parcial.
