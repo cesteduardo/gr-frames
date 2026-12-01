@@ -370,6 +370,7 @@ const DEVICES = {
         name: "Pixel 10 Pro",
         short: "Pixel",
         vp: 412,
+        vpLand: 877,
         k: 1,
         size: [448, 955],
         mm: 72,
@@ -404,6 +405,7 @@ const DEVICES = {
         name: "Galaxy S25",
         short: "Galaxy",
         vp: 360,
+        vpLand: 746,
         k: 1,
         size: [388, 814],
         mm: 70.5,
@@ -571,13 +573,19 @@ const macMenuRight = () =>
   TEMPLATES = {
     iphone: (e = modelId("iphone"), t = !!prefs.iphoneLand) =>
       phone("dev iphone" + (e === "max" ? " max" : "") + (t ? " land" : "")),
-    android: (e = modelId("android")) => {
+    android: (e = modelId("android"), l = !!prefs.androidLand) => {
       const t = `<div class="and-status" data-act="top" title="Toque para voltar ao topo"><span class="and-time" data-clock="ios"></span><span class="and-icons">${I.andWifi}${I.andSignal}<span class="and-bat"><b>100</b></span></span></div>`,
         a =
           e === "galaxy"
             ? `
       <div class="and-chrome sbr-top">
+        <button class="and-ib land-only" data-act="back" title="Voltar">${I.andBack}</button>
+        <button class="and-ib land-only" data-act="fwd" title="Avan\xE7ar">${I.andFwd}</button>
+        <button class="and-ib land-only" data-act="home" title="P\xE1gina inicial">${I.andHomeS}</button>
         <div class="and-pill"><button class="and-star" title="Favoritos" data-act="pages">${I.andStar}</button><input class="addr" spellcheck="false" autocomplete="off"><button class="and-ib sm" data-act="reload" title="Recarregar">${I.andReload}</button></div>
+        <button class="and-ib land-only" data-act="pages" title="Favoritos">${I.andBookmark}</button>
+        <button class="and-tabs land-only" data-act="pages" title="Abas"><b>1</b></button>
+        <button class="and-ib land-only" data-act="more" title="Menu">${I.andMenu}</button>
       </div>
       <div class="viewport"></div>
       <div class="sbr-bar">
@@ -596,14 +604,14 @@ const macMenuRight = () =>
         <button class="and-ib" data-act="more" title="Mais">${I.andMore}</button>
       </div>
       <div class="viewport"></div>`;
-      return `<div class="dev android ${e} unit">
+      return `<div class="dev android ${e}${l ? " land" : ""} unit"><div class="an-body">
     <i class="an-btn an-power"></i><i class="an-btn an-vol"></i>
-    <div class="an-band"><i class="an-ant a"></i><i class="an-ant b"></i><i class="an-ant c"></i><i class="an-ant d"></i><div class="an-bezel"><div class="screen an-screen">
+    <div class="an-band"><i class="an-ant a"></i><i class="an-ant b"></i><i class="an-ant c"></i><i class="an-ant d"></i><div class="an-bezel"><div class="screen an-screen"><div class="an-in">
       ${t}${a}
       <div class="and-nav" data-act="back" title="Voltar (gesto)"><i></i></div>
-      <i class="and-cam"></i>
+      </div><i class="and-cam"></i>
     </div><i class="rim an-rim"></i><div class="glare"></div></div></div>
-  </div>`;
+  </div></div>`;
     },
     livre: () => {
       const [e, t] = freeSize();
@@ -712,6 +720,7 @@ const macMenuRight = () =>
     "duoLand",
     "ipadLand",
     "iphoneLand",
+    "androidLand",
     "res",
     "model",
     "free",
@@ -1123,6 +1132,17 @@ function srcOf(e = focused) {
     return e.frame.src;
   }
 }
+/* chave de "deitado" de cada aparelho que gira */
+const landKey = (e = prefs.device) =>
+    e === "duo"
+      ? "duoLand"
+      : e === "iphone"
+        ? "iphoneLand"
+        : e === "android"
+          ? "androidLand"
+          : "ipadLand",
+  isLand = (e = prefs.device) =>
+    (e === "ipad" || e === "iphone" || e === "android") && !!prefs[landKey(e)];
 const currentSrc = () => srcOf(focused),
   isPhone = (e) => e === "iphone" || e === "duo" || e === "android",
   modelZoom = (e = prefs.device) => model(e)?.k || 1,
@@ -1144,7 +1164,9 @@ const currentSrc = () => srcOf(focused),
           : e === "livre"
             ? freeSize()[0]
             : e === "android"
-              ? model(e).vp
+              ? prefs.androidLand
+                ? model(e).vpLand
+                : model(e).vp
               : e === "iphone" && prefs.iphoneLand
                 ? Math.round(750 * modelZoom(e))
                 : model("iphone").vp;
@@ -1236,7 +1258,8 @@ const currentSrc = () => srcOf(focused),
       const [n, o] = freeSize();
       return [n + 2, o + 2 + (prefs.chrome ? 44 : 0)];
     }
-    if (t === "android") return model(t).size;
+    if (t === "android")
+      return prefs.androidLand ? [...model(t).size].reverse() : model(t).size;
     const a = modelZoom("iphone");
     return t === "iphone" && prefs.iphoneLand
       ? [Math.round(908 * a), Math.round(436 * a)]
@@ -1352,12 +1375,11 @@ async function rotateNow(e) {
       t.animate(m, { duration: 560, easing: "linear", fill: "forwards" }),
     ),
       savePrefs(),
-      prefs.device === "iphone" || prefs.device === "ipad"
+      prefs.device === "iphone" ||
+      prefs.device === "ipad" ||
+      prefs.device === "android"
         ? (t.getAnimations().forEach((u) => u.cancel()),
-          t.classList.toggle(
-            "land",
-            prefs.device === "iphone" ? !!prefs.iphoneLand : !!prefs.ipadLand,
-          ),
+          t.classList.toggle("land", !!prefs[landKey()]),
           syncControls(),
           fit(),
           units.forEach((u) =>
@@ -2676,6 +2698,7 @@ function syncControls() {
   ((t.hidden = !(
     e === "ipad" ||
     e === "iphone" ||
+    e === "android" ||
     (e === "duo" && prefs.duoOpen)
   )),
     devEl.style.setProperty("--mz", String(modelZoom(e))));
@@ -2694,13 +2717,10 @@ function syncControls() {
         ? "Girar o iPhone Duo aberto (em p\xE9 / deitado)"
         : e === "iphone"
           ? "Girar o iPhone (em p\xE9 / deitado)"
-          : "Girar o iPad mini"));
-  const o =
-    e === "duo"
-      ? !!prefs.duoLand
-      : e === "iphone"
-        ? !!prefs.iphoneLand
-        : !!prefs.ipadLand;
+          : e === "android"
+            ? "Girar o Android (em p\xE9 / deitado)"
+            : "Girar o iPad mini"));
+  const o = !!prefs[landKey(e)];
   (t.classList.toggle("land", o),
     (t.querySelector("span").textContent = o ? "Deitado" : "Em p\xE9"),
     (a.hidden = e !== "duo"),
@@ -3035,8 +3055,7 @@ function updateReadout() {
           ? " aberto, deitado"
           : " aberto"
         : " fechado"
-      : (prefs.device === "ipad" && prefs.ipadLand) ||
-          (prefs.device === "iphone" && prefs.iphoneLand)
+      : isLand()
         ? " deitado"
         : "";
   (($("#readout").innerHTML =
@@ -4834,8 +4853,7 @@ async function saveCanvas(e, t) {
 }
 function shotSuffix() {
   const e =
-      (prefs.device === "ipad" && prefs.ipadLand) ||
-      (prefs.device === "iphone" && prefs.iphoneLand)
+      isLand()
         ? "-deitado"
         : prefs.device === "duo"
           ? prefs.duoOpen
@@ -4929,6 +4947,7 @@ async function exportCombo() {
       device: prefs.device,
       ipadLand: prefs.ipadLand,
       iphoneLand: prefs.iphoneLand,
+      androidLand: prefs.androidLand,
       duoLand: prefs.duoLand,
     },
     a = comboDevs(),
@@ -4942,6 +4961,7 @@ async function exportCombo() {
         (prefs.device = L),
         (prefs.ipadLand = !1),
         (prefs.iphoneLand = !1),
+        (prefs.androidLand = !1),
         (prefs.duoLand = !1),
         buildDevice(),
         await waitFrames());
@@ -5768,7 +5788,7 @@ function setFreeSize(e, t) {
 }),
   ($("#rotateBtn").onclick = () => {
     const e = prefs.device,
-      t = e === "duo" ? "duoLand" : e === "iphone" ? "iphoneLand" : "ipadLand",
+      t = landKey(e),
       a = !prefs[t],
       n = (e === "duo" ? 1 : -1) * (a ? 1 : -1);
     morphDevice("rotate", {
@@ -6388,7 +6408,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.6.3",
+const APP_VERSION = "2.6.4",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},

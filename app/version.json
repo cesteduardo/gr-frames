@@ -1,7 +1,15 @@
 {
- "version": "2.6.3",
- "date": "2026-11-30",
+ "version": "2.6.4",
+ "date": "2026-12-01",
  "history": [
+  {
+   "version": "2.6.4",
+   "date": "2026-12-01",
+   "notes": [
+    "Android deitado: o Pixel e o Galaxy giram como o iPhone, com o site aceso. A câmera vai para a esquerda e os botões para a borda de cima. Como no Chrome de verdade, a página fica na área segura, com uma faixa do lado do furo.",
+    "Galaxy deitado: os botões da barra de baixo do Samsung Internet sobem para a barra do endereço."
+   ]
+  },
   {
    "version": "2.6.3",
    "date": "2026-11-30",

@@ -6019,6 +6019,108 @@ body.dark .keys__box {
 .android .glare {
   border-radius: 46px;
 }
+/* Android: corpo e conteúdo da tela. Deitado, o corpo gira -90° (câmera à
+   esquerda, botões na borda de cima) e o conteúdo gira de volta, como no
+   iPhone. Medidas: --aw/--ah = aparelho em pé; --sw/--sh = tela em pé;
+   --cut = faixa da câmera (o Chrome deixa a página na área segura, então
+   deitado sobra uma faixa do lado do furo, da altura da barra de status). */
+.android {
+  --aw: 448px;
+  --ah: 955px;
+  --sw: 412px;
+  --sh: 915px;
+  --cut: 38px;
+}
+.android.galaxy {
+  --aw: 388px;
+  --ah: 814px;
+  --sw: 360px;
+  --sh: 780px;
+  --cut: 34px;
+}
+.an-body {
+  position: absolute;
+  inset: 0;
+}
+.an-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.land-only {
+  display: none !important;
+}
+.android.land {
+  width: var(--ah);
+  height: var(--aw);
+}
+.android.land .an-body {
+  inset: auto;
+  left: 0;
+  top: var(--aw);
+  width: var(--aw);
+  height: var(--ah);
+  transform: rotate(-90deg);
+  transform-origin: 0 0;
+}
+/* a sombra de estúdio fica fora do corpo girado, senão cai para o lado */
+.android.land .an-band {
+  --studio: 0 0 #0000;
+}
+.android.land:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 64px;
+  z-index: -2;
+  box-shadow: var(--studio);
+}
+.android.galaxy.land:before {
+  border-radius: 54px;
+}
+.android.land .an-in {
+  inset: 0 auto auto 0;
+  width: var(--sh);
+  height: var(--sw);
+  transform-origin: 0 0;
+  transform: translate(var(--sw)) rotate(90deg);
+  background: var(--side, #fff);
+}
+.os-dark .android.land .an-in {
+  background: var(--side, #1f1f1f);
+}
+.android.land .and-status {
+  height: 26px;
+  padding: 0 26px 0 calc(var(--cut) + 10px);
+}
+.android.galaxy.land .and-status {
+  height: 24px;
+}
+.android.land .and-chrome {
+  padding-left: calc(var(--cut) + 6px);
+  padding-right: 10px;
+}
+.android.land .viewport {
+  margin-left: var(--cut);
+}
+/* Samsung Internet deitado: a barra de baixo sobe e os botões dela vão
+   para a barra do endereço */
+.android.galaxy.land .sbr-bar {
+  display: none;
+}
+.android.galaxy.land .land-only {
+  display: grid !important;
+}
+.android.galaxy.land .sbr-top {
+  gap: 4px;
+}
+.android.galaxy.land .and-nav {
+  background: var(--bot, #fff);
+}
+.android.galaxy.land .and-nav i {
+  background: var(--home, #1f1f1f);
+}
 .free {
   display: flex;
   flex-direction: column;

@@ -96,6 +96,20 @@ await test('girar o iPhone mantém a página e a rolagem', async () => {
   await noLeftovers(p);
   await p.click('#rotateBtn'); await p.waitForTimeout(1600);
 });
+await test('Android deita (Pixel e Galaxy) com a largura certa e sem sobras', async () => {
+  await p.click('#deviceSeg [data-device="android"]'); await p.waitForTimeout(1500);
+  for (const [m, w] of [['pixel', 877], ['galaxy', 746]]) {
+    await p.evaluate(m => { prefs.model = { ...(prefs.model || {}), android: m }; prefs.androidLand = false; buildDevice(); }, m); await p.waitForTimeout(1200);
+    ok(await p.evaluate(() => !document.querySelector('#rotateBtn').hidden), 'sem botão de girar no Android');
+    await p.click('#rotateBtn'); await p.waitForTimeout(1600);
+    const r = await p.evaluate(() => { const b = devEl.getBoundingClientRect(); return [prefs.androidLand, devEl.classList.contains('land'), document.querySelector('.dev iframe').contentWindow.innerWidth, b.width > b.height, [...devEl.querySelectorAll('.land-only')].some(e => e.offsetWidth > 0), devEl.querySelector('.sbr-bar')?.offsetHeight ?? 0]; });
+    ok(r[0] && r[1] && r[2] === w && r[3], `${m} deitado: ` + JSON.stringify(r));
+    ok(m === 'galaxy' ? r[4] && r[5] === 0 : !r[4], `${m}: barra do navegador deitada ` + JSON.stringify(r));
+    await noLeftovers(p);
+    await p.click('#rotateBtn'); await p.waitForTimeout(1600);
+    ok(await p.evaluate(() => !prefs.androidLand && !devEl.classList.contains('land')), `${m} não voltou a ficar em pé`);
+  }
+});
 await test('Duo abre e fecha, em pé e deitado, sem sobras', async () => {
   await p.click('#deviceSeg [data-device="duo"]'); await p.waitForTimeout(1500);
   for (const land of [false, true]) {
