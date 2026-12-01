@@ -1,7 +1,15 @@
 {
- "version": "2.6.5",
+ "version": "2.6.6",
  "date": "2026-12-01",
  "history": [
+  {
+   "version": "2.6.6",
+   "date": "2026-12-01",
+   "notes": [
+    "Trocar a cor do aparelho não passa mais a faixa de luz em diagonal: a cor muda direto, com a transição suave de sempre.",
+    "MacBook Neo conferido de novo com a foto oficial: a borda da tela fecha em curva longa antes da base, as pontas da base têm o filete e o brilho do metal arredondado, e o recorte do dedo tem paredes com sombra suave."
+   ]
+  },
   {
    "version": "2.6.5",
    "date": "2026-12-01",

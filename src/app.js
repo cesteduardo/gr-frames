@@ -530,6 +530,16 @@ function neoVars(e) {
       "--nb-n1": n(0.914, 0.29),
       "--nb-foot": n(0.765, 0.246),
     };
+  // brilho das pontas da base: branco nas cores claras (medido no Citrus);
+  // nas escuras (Indigo), o tom claro da própria cor, como na foto oficial
+  // (sempre os dois: setFinish só grava, então o valor da cor anterior ficaria)
+  const g = hexDark(e);
+  ((o["--nb-glint"] = g
+    ? `color-mix(in srgb, ${o["--nb-hi"]} 70%, transparent)`
+    : "#ffffff80"),
+    (o["--nb-glint2"] = g
+      ? `color-mix(in srgb, ${o["--nb-hi"]} 28%, transparent)`
+      : "#ffffff33"));
   return (
     (o["--sheen"] = hexDark(e)
       ? "rgba(205,222,255,.34)"
@@ -2341,31 +2351,6 @@ function shutter() {
       { duration: 420, easing: EASE_OUT },
     ));
 }
-let lastSweep = 0;
-function sweepFinish() {
-  if (REDUCE.matches || !devEl) return;
-  // cliques seguidos nas cores: só a cor muda, o brilho não repete
-  const t0 = performance.now();
-  if (t0 - lastSweep < 600) return;
-  lastSweep = t0;
-  const e = document.createElement("i");
-  ((e.className = "fin-sweep"),
-    devEl.append(e),
-    e
-      .animate(
-        [
-          { transform: "translateX(-110%) skewX(-18deg)", opacity: 0 },
-          { opacity: 1, offset: 0.2 },
-          { opacity: 1, offset: 0.75 },
-          { transform: "translateX(240%) skewX(-18deg)", opacity: 0 },
-        ],
-        { duration: 480, easing: EASE_IO },
-      )
-      .finished.then(
-        () => e.remove(),
-        () => e.remove(),
-      ));
-}
 function revealFrame(e) {
   e.style.opacity === "0" &&
     ((e.style.opacity = ""),
@@ -2683,7 +2668,6 @@ function buildDevice({ defer: e = !1, keepOld: t = !1 } = {}) {
         ((prefs.finish[c] = u),
           savePrefs(),
           setFinish(o, r[u]),
-          sweepFinish(),
           [...p.children].forEach((h) => h.classList.toggle("on", h === g)),
           ($("#swName").textContent = u));
       }),
@@ -6483,7 +6467,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "2.6.5",
+const APP_VERSION = "2.6.6",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},
@@ -6947,7 +6931,7 @@ async function buildPackage() {
         i = devEl.cloneNode(!0);
       (i
         .querySelectorAll(
-          "iframe, .scr-off, .dmenu, .dhud, .fold-rig, .shot, .fin-sweep",
+          "iframe, .scr-off, .dmenu, .dhud, .fold-rig, .shot",
         )
         .forEach((v) => v.remove()),
         (i.style.transform = ""),
