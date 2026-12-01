@@ -1,0 +1,194 @@
+{
+ "app": "v2.6.0",
+ "when": "2026-12-01T01:05:32.829Z",
+ "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+ "screen": "2560×1440 @1",
+ "viewport": "2560×1440",
+ "durationMs": 53364,
+ "frames": {
+  "n": 3037,
+  "avg": 17.57,
+  "p99": 33.4,
+  "max": 283.6,
+  "over16": 1407
+ },
+ "gpu": {
+  "n": 3037,
+  "avg": 0.95,
+  "p99": 1.52,
+  "max": 3.79,
+  "over16": 0
+ },
+ "longFrames": 20,
+ "longFramesMs": {
+  "total": 2017,
+  "script": 291,
+  "styleLayout": 14
+ },
+ "longFramesTop": [
+  {
+   "at": 16569,
+   "duration": 283,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 18430,
+   "duration": 213,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 9324,
+   "duration": 161,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 51189,
+   "duration": 140,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 18291,
+   "duration": 139,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 51330,
+   "duration": 110,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 22124,
+   "duration": 96,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 30492,
+   "duration": 85,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 18644,
+   "duration": 84,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 16413,
+   "duration": 83,
+   "blocking": 0,
+   "scriptMs": 17,
+   "styleLayoutMs": 0,
+   "script": "TimerHandler:setTimeout"
+  },
+  {
+   "at": 32240,
+   "duration": 83,
+   "blocking": 0,
+   "scriptMs": 0,
+   "styleLayoutMs": 0,
+   "script": ""
+  },
+  {
+   "at": 37511,
+   "duration": 79,
+   "blocking": 21,
+   "scriptMs": 70,
+   "styleLayoutMs": 1,
+   "script": "TimerHandler:setTimeout"
+  }
+ ],
+ "steps": [
+  {
+   "step": "iPhone",
+   "at": 0,
+   "frames": 107
+  },
+  {
+   "step": "rolar o site",
+   "at": 1800,
+   "frames": 239
+  },
+  {
+   "step": "girar o iPhone",
+   "at": 5805,
+   "frames": 201
+  },
+  {
+   "step": "Pro Max e volta",
+   "at": 9409,
+   "frames": 205
+  },
+  {
+   "step": "Duo",
+   "at": 12822,
+   "frames": 89
+  },
+  {
+   "step": "abrir e fechar o Duo",
+   "at": 14669,
+   "frames": 358
+  },
+  {
+   "step": "iPad mini e giro",
+   "at": 21305,
+   "frames": 322
+  },
+  {
+   "step": "MacBook Pro e Neo",
+   "at": 26731,
+   "frames": 303
+  },
+  {
+   "step": "Mac",
+   "at": 32009,
+   "frames": 114
+  },
+  {
+   "step": "Pixel e Galaxy",
+   "at": 34033,
+   "frames": 308
+  },
+  {
+   "step": "tela livre",
+   "at": 39376,
+   "frames": 113
+  },
+  {
+   "step": "zoom e arrasto",
+   "at": 41201,
+   "frames": 356
+  },
+  {
+   "step": "comparar",
+   "at": 47550,
+   "frames": 322
+  }
+ ],
+ "errors": []
+}
