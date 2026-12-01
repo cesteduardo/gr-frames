@@ -12,10 +12,11 @@
 import { chromium, firefox } from 'playwright';
 
 const args = process.argv.slice(2);
-const url = args.find((a) => !a.startsWith('--') && a !== args[args.indexOf('--vezes') + 1]);
+const iV = args.indexOf('--vezes');
+const url = args.find((a, i) => !a.startsWith('--') && !(iV >= 0 && i === iV + 1));
 if (!url) { console.error('uso: node tools/rolagem.mjs <url> [--firefox|--chromium] [--vezes N]'); process.exit(1); }
 const usaFirefox = args.includes('--firefox');
-const vezes = args.includes('--vezes') ? Math.max(1, parseInt(args[args.indexOf('--vezes') + 1], 10) || 1) : 1;
+const vezes = iV >= 0 ? Math.max(1, parseInt(args[iV + 1], 10) || 1) : 1;
 const gpu = (process.env.GPU_ARGS || '').split(' ').filter(Boolean);
 const headless = usaFirefox ? process.env.HEADLESS === '1' : process.env.HEADLESS !== '0';
 if (usaFirefox) {
