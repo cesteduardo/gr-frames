@@ -46,12 +46,14 @@ for (const [name, color] of Object.entries(FINISHES)) {
     envIntensity: 1.4,
     format: 'webp',
     fillHoles: true, // a ilha do modelo sai; fica a do app, por baixo da foto
+    evenBottomBezel: true, // a antena de baixo não entra na borda preta
     tints: [
       { materials: ['Anodized_aluminum'], color },
       { materials: ['Plastic_antena'], color: antenna(color), metalness: 0.85, roughness: 0.55 },
     ],
   });
   // a tela da foto precisa cair na .ip-screen (ver .ip-photo em src/style.css)
+  console.log(r.info.filter((l) => l.startsWith('borda')).join(' '));
   if (r.rect.w !== 1205 || r.rect.h !== 2612) console.warn(`${name}: tela em ${JSON.stringify(r.rect)}; ajuste .ip-photo no CSS`);
   const file = path.join(out, `iphone-${name.toLowerCase().replace(/\s+/g, '-')}.webp`);
   fs.writeFileSync(file, Buffer.from(r.frame.split(',')[1], 'base64'));

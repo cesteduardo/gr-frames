@@ -24,6 +24,8 @@ export interface Job {
   hdri?: string;
   /** giro extra depois de alinhar a tela de frente (graus em Z) */
   roll?: number;
+  /** giro em torno do eixo vertical (graus), para olhar as laterais; só diagnóstico */
+  yaw?: number;
   exposure?: number;
   /** gira a luz de estúdio em torno do aparelho (graus) */
   envRotate?: number;
@@ -32,6 +34,10 @@ export interface Job {
   format?: 'png' | 'webp';
   /** preenche furos fechados na tela (ilha, câmera): a ilha do app entra no lugar */
   fillHoles?: boolean;
+  /** borda preta de baixo com a mesma altura em todo o trecho reto: no iPhone 17
+   *  Pro a faixa de antena de baixo sobe 1 a 2 px para dentro dela e fazia um
+   *  degrau claro no meio (x 595 a 743 na foto de 1339) */
+  evenBottomBezel?: boolean;
 }
 
 export interface Result {
@@ -177,6 +183,10 @@ export async function render(job: Job): Promise<Result> {
     root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (job.roll * Math.PI) / 180));
     root.updateMatrixWorld(true);
   }
+  if (job.yaw) {
+    root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (job.yaw * Math.PI) / 180));
+    root.updateMatrixWorld(true);
+  }
   if (job.tint) tintMaterials(root, job.tint);
   for (const t of job.tints ?? []) tintMaterials(root, t);
 
@@ -264,6 +274,49 @@ export async function render(job: Job): Promise<Result> {
       mask.data[i + 3] = Math.round(255 * m);
       mask.data[i] = mask.data[i + 1] = mask.data[i + 2] = 255;
     }
+  // 5. borda preta de baixo igual em todo o trecho reto (ver Job.evenBottomBezel)
+  if (job.evenBottomBezel) {
+    const lum = (x: number, y: number) => {
+      const i = (y * W + x) * 4;
+      return beauty.data[i + 3] < 200 ? -1 : 0.299 * beauty.data[i] + 0.587 * beauty.data[i + 1] + 0.114 * beauty.data[i + 2];
+    };
+    // trecho reto: longe dos cantos (o raio da tela passa de 180 px nesta escala)
+    const xa = x0 + Math.round((x1 - x0) * 0.2), xb = x1 - Math.round((x1 - x0) * 0.2);
+    const edge = new Map<number, number>();
+    for (let x = xa; x <= xb; x++) {
+      let y = y1 + 1;
+      while (y < H - 1 && lum(x, y) < 0) y++; // resto do recorte da tela
+      // limite relativo: metade do brilho do metal logo abaixo (o metal do Black
+      // é quase tão escuro quanto a borda; um limite fixo atravessava o aro)
+      let M = 0;
+      for (let k = y; k < Math.min(H, y + 60); k++) M = Math.max(M, lum(x, k));
+      const T = M / 2;
+      while (y < H - 1 && lum(x, y) >= 0 && lum(x, y) <= T) y++;
+      edge.set(x, y);
+    }
+    const count = new Map<number, number>();
+    for (const y of edge.values()) count.set(y, (count.get(y) ?? 0) + 1);
+    const B = [...count].sort((a, b) => b[1] - a[1])[0][0];
+    let fixed = 0;
+    for (let x = xa; x <= xb; x++) {
+      if (edge.get(x)! >= B) continue;
+      // coluna boa mais próxima (mesma borda), copiada da tela até um pouco abaixo da borda
+      let d = 1, src = -1;
+      while (src < 0 && d < xb - xa) {
+        if (edge.get(x - d) === B) src = x - d;
+        else if (edge.get(x + d) === B) src = x + d;
+        d++;
+      }
+      if (src < 0) continue;
+      for (let y = y1 + 1; y <= B + 4; y++) {
+        const a = (y * W + x) * 4, b = (y * W + src) * 4;
+        for (let k = 0; k < 4; k++) beauty.data[a + k] = beauty.data[b + k];
+      }
+      fixed++;
+    }
+    info.push(`borda de baixo: ${fixed} colunas acertadas (borda em ${B})`);
+  }
+
   const toUrl = (img: ImageData, webp = false) => {
     const c = document.createElement('canvas');
     c.width = W;

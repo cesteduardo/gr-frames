@@ -1,6 +1,6 @@
 {
   "name": "gr-frames-fonte",
-  "version": "2.6.2",
+  "version": "2.6.3",
   "private": true,
   "type": "module",
   "description": "Fonte legível do GR Frames. O build grava app.min.js e style.min.css em ../GRB/frames.",

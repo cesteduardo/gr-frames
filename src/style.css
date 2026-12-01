@@ -6573,6 +6573,21 @@ body.d3-on .readout {
 .iphone .ip-screen {
   border-radius: 62px;
 }
+/* Controle da Câmera: é rente ao aro, então a foto de frente não o mostra (no
+   modelo ele existe, das linhas 1637 a 1936 da foto, vista lateral). Volta o
+   desenho da 2.5.1 (.ip-cam, fenda escura de 3 px) por cima da foto, na altura
+   do modelo: a borda do aro fica a 87,25 px da direita da caixa da foto. */
+.iphone .ip-photo::after {
+  content: "";
+  position: absolute;
+  right: 87.25px;
+  top: 627.8px;
+  width: 3px;
+  height: 100px;
+  border-radius: 2px 0 0 2px;
+  background: linear-gradient(90deg, #00000073, color-mix(in srgb, var(--b1) 70%, #000));
+  box-shadow: inset 0 0 0 var(--hp) #ffffff24;
+}
 .iphone .ip-btn,
 .iphone .ant,
 .iphone .ip-rim,
