@@ -1,0 +1,70 @@
+// Funções puras do motor 3D: pose, interpolação e a matriz CSS que leva o iframe
+// à tela do modelo. Sem three.js, sem DOM.
+
+// Pose: ângulos em graus; lid 0..1 (tampa do Mac, 1 = aberta); fold 0..1 (Duo, 1 = aberto).
+export const FRENTE = Object.freeze({ yaw: 0, pitch: 0, roll: 0, land: false, lid: 1, fold: 1 });
+
+const mix = (a, b, t) => a + (b - a) * t;
+// interpola ângulos pelo caminho mais curto (de 350 a 10 passa por 0)
+const mixAngulo = (a, b, t) => a + (((b - a + 540) % 360 + 360) % 360 - 180) * t;
+
+export function lerpPose(a, b, t) {
+  return {
+    yaw: mixAngulo(a.yaw, b.yaw, t),
+    pitch: mixAngulo(a.pitch, b.pitch, t),
+    roll: mixAngulo(a.roll, b.roll, t),
+    land: t > 0.5 ? b.land : a.land,
+    lid: mix(a.lid, b.lid, t),
+    fold: mix(a.fold, b.fold, t),
+  };
+}
+
+// Resolve A·x = b (n×n) por eliminação de Gauss com pivô parcial.
+function resolve(A, b) {
+  const n = b.length;
+  const M = A.map((l, i) => [...l, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = c + 1; r < n; r++) {
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  const x = new Array(n);
+  for (let r = n - 1; r >= 0; r--) {
+    let s = M[r][n];
+    for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k];
+    x[r] = s / M[r][r];
+  }
+  return x;
+}
+
+// matrix3d que leva o retângulo (0,0)-(w,h) aos quatro pontos de q (homografia de 4 pontos).
+// x' = (a·x + b·y + c) / (g·x + h·y + 1), y' = (d·x + e·y + f) / (g·x + h·y + 1)
+export function quadMatrix3d(w, h, q) {
+  const origem = [[0, 0], [w, 0], [w, h], [0, h]];
+  const destino = [q.tl, q.tr, q.br, q.bl];
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = origem[i], [X, Y] = destino[i];
+    A.push([x, y, 1, 0, 0, 0, -x * X, -y * X]); b.push(X);
+    A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y]); b.push(Y);
+  }
+  const [a, bb, c, d, e, f, g, hh] = resolve(A, b);
+  // ordem coluna a coluna do matrix3d
+  const m = [a, d, 0, g, bb, e, 0, hh, 0, 0, 1, 0, c, f, 0, 1];
+  return `matrix3d(${m.map((v) => (Object.is(v, -0) ? 0 : +v.toPrecision(12))).join(',')})`;
+}
+
+// Verdadeiro se o quadrilátero está no sentido horário na tela (y para baixo), ou seja, o site é visível.
+export function voltadoParaFrente(q) {
+  const p = [q.tl, q.tr, q.br, q.bl];
+  let area = 0;
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % 4];
+    area += x1 * y2 - x2 * y1;
+  }
+  return area > 0;
+}
