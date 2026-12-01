@@ -32,6 +32,7 @@ function resolve(A, b) {
       for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
     }
   }
+  if (M.some((_, i) => Math.abs(M[i][i]) < 1e-9)) return null; // sistema singular
   const x = new Array(n);
   for (let r = n - 1; r >= 0; r--) {
     let s = M[r][n];
@@ -52,7 +53,9 @@ export function quadMatrix3d(w, h, q) {
     A.push([x, y, 1, 0, 0, 0, -x * X, -y * X]); b.push(X);
     A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y]); b.push(Y);
   }
-  const [a, bb, c, d, e, f, g, hh] = resolve(A, b);
+  const sol = resolve(A, b);
+  if (!sol || !sol.every(Number.isFinite)) return 'none'; // quadrilátero degenerado
+  const [a, bb, c, d, e, f, g, hh] = sol;
   // ordem coluna a coluna do matrix3d
   const m = [a, d, 0, g, bb, e, 0, hh, 0, 0, 1, 0, c, f, 0, 1];
   return `matrix3d(${m.map((v) => (Object.is(v, -0) ? 0 : +v.toPrecision(12))).join(',')})`;

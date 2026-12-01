@@ -45,3 +45,8 @@ test('voltadoParaFrente separa o quadrilátero de frente do espelhado', () => {
   assert.equal(voltadoParaFrente(frente), true);
   assert.equal(voltadoParaFrente(espelhado), false);
 });
+
+test('quadrilátero degenerado (quatro pontos numa reta) devolve none', () => {
+  const q = { tl: [0, 0], tr: [10, 10], br: [20, 20], bl: [30, 30] };
+  assert.equal(quadMatrix3d(100, 50, q), 'none');
+});

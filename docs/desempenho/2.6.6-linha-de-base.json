@@ -1,25 +1,25 @@
 {
   "versao": "2.6.6",
-  "ferramenta": "tools/rolagem.mjs (4 s de roda do mouse sobre o iframe, quadros > 50 ms por rAF)",
+  "ferramenta": "tools/rolagem.mjs --vezes N (4 s de roda do mouse sobre o iframe, quadros > 50 ms por rAF; rolou = px que o iframe andou)",
   "viewport": "1600x1000",
   "firefox": {
-    "modo": "com janela (DISPLAY=:0, HEADLESS=0), GPU real; headless cai em software (20 longos, max 233 a 317 ms: não vale como linha de base)",
+    "modo": "com janela (DISPLAY=:0), GPU real; headless cai em software e não vale",
     "execucoes": [
-      { "longos": 1, "max": 55 },
-      { "longos": 1, "max": 68 },
-      { "longos": 1, "max": 70 },
-      { "longos": 0, "max": 34 },
-      { "longos": 0, "max": 41 }
+      { "longos": 0, "max": 34, "rolou": 1860 },
+      { "longos": 0, "max": 40, "rolou": 1860 },
+      { "longos": 0, "max": 34, "rolou": 1860 },
+      { "longos": 0, "max": 37, "rolou": 1860 },
+      { "longos": 0, "max": 34, "rolou": 1860 }
     ],
-    "pior": { "longos": 1, "max": 70 }
+    "mediana": { "longos": 0, "max": 34 }
   },
   "chromium": {
     "modo": "headless, GPU_ARGS=\"--use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu\", chromium-1234",
     "execucoes": [
-      { "longos": 0, "max": 17 },
-      { "longos": 0, "max": 17 },
-      { "longos": 0, "max": 17 }
+      { "longos": 0, "max": 17, "rolou": 1860 },
+      { "longos": 0, "max": 17, "rolou": 1860 },
+      { "longos": 0, "max": 17, "rolou": 1860 }
     ],
-    "pior": { "longos": 0, "max": 17 }
+    "mediana": { "longos": 0, "max": 17 }
   }
 }
