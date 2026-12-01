@@ -7060,10 +7060,15 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
       .then(async (m) => {
         const motor = await m.criarMotor(devEl, { dpr: devicePixelRatio || 1 });
         if (!motor) return;
-        await motor.carregar({ id: "estudio", glb: "", tela: { no: "tela", w: devEl.offsetWidth, h: devEl.offsetHeight }, materiais: () => ({}) });
-        motor.tema(devEl.classList.contains("os-dark"));
-        motor.pose(m.FRENTE);
-        await motor.congelar();
+        try {
+          await motor.carregar({ id: "estudio", glb: "", tela: { no: "tela", w: devEl.offsetWidth, h: devEl.offsetHeight }, materiais: () => ({}) });
+          motor.tema(devEl.classList.contains("os-dark"));
+          motor.pose(m.FRENTE);
+          await motor.congelar();
+        } catch (e) {
+          motor.descartar(); // sem canvas escondida, contexto vivo nem ResizeObserver
+          throw e;
+        }
       })
       .catch((e) => console.warn("motor 3D", e)),
   );

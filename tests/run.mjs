@@ -298,6 +298,28 @@ await test('motor: placa perdida volta sozinha', async () => {
   ok(!q.errors.length, q.errors.join(' | '));
   await q.context().close();
 });
+await test('motor: descartado no meio da volta, não sobra nada', async () => {
+  const q = await page();
+  await q.goto(BASE + '?motor=3d');
+  await q.waitForFunction(() => window.grfMotor?._ultimaImagem, null, { timeout: 15000 });
+  // derruba a placa e descarta no meio da volta: quando o renderizador novo pede o
+  // contexto da canvas (dentro do init), que é a janela em que a volta ainda não terminou
+  await q.evaluate(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    let armado = true;
+    HTMLCanvasElement.prototype.getContext = function (tipo, o) {
+      const c = orig.call(this, tipo, o);
+      if (armado && tipo !== '2d' && !o?.failIfMajorPerformanceCaveat) { armado = false; grfMotor._descartar(); }
+      return c;
+    };
+    grfMotor._perder();
+  });
+  await q.waitForTimeout(2000);
+  const r = await q.evaluate(() => [document.querySelectorAll('canvas.motor').length, grfMotor.backend]);
+  ok(r[0] === 0 && r[1] === null, 'sobrou: ' + JSON.stringify(r));
+  ok(!q.errors.length, q.errors.join(' | '));
+  await q.context().close();
+});
 await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
 
 await browser.close(); srv.close();

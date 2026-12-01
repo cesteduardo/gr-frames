@@ -39,7 +39,11 @@ async function acharPlaca() {
       }
     }
   }
-  // failIfMajorPerformanceCaveat recusa o WebGL2 de software (SwiftShader, llvmpipe)
+  return acharWebgl2();
+}
+
+// failIfMajorPerformanceCaveat recusa o WebGL2 de software (SwiftShader, llvmpipe)
+function acharWebgl2() {
   const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
@@ -111,7 +115,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   if (!placa) return null;
 
   // estado que os testes e o percurso leem
-  const grf = (window.grfMotor = { backend: null, desenhando: false, _ultimaImagem: null, _perder: () => perder() });
+  const grf = (window.grfMotor = { backend: null, desenhando: false, _ultimaImagem: null, _perder: () => perder(), _descartar: () => motor.descartar() });
 
   const scene = new Scene();
   const pivo = new Group(); // gira em torno do centro do aparelho
@@ -135,7 +139,28 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
 
   async function montar(p) {
     const r = new WebGPURenderer({ antialias: true, alpha: true, device: p.device, forceWebGL: p.tipo === 'webgl2', powerPreference: 'high-performance' });
-    await r.init();
+    try {
+      await r.init();
+    } catch (e) {
+      try { r.dispose(); } catch { }
+      p.device?.destroy(); // o device é nosso: o three não o destrói
+      throw e;
+    }
+    // descartado enquanto o init rodava: nada de canvas nem contexto vivo
+    if (descartado) {
+      try { r.dispose(); } catch { }
+      p.device?.destroy();
+      throw new Error('motor descartado');
+    }
+    // o three caiu sozinho para o WebGL2 (o WebGPU falhou no init): sem o nosso
+    // teste de software; volta pelo nosso caminho do WebGL2, que tem o teste
+    if (p.tipo === 'webgpu' && !r.backend.isWebGPUBackend) {
+      try { r.dispose(); } catch { }
+      p.device?.destroy();
+      const gl = acharWebgl2();
+      if (!gl) throw new Error('sem placa');
+      return montar(gl);
+    }
     renderer = r;
     device = p.device ?? null;
     luzDoRenderizador(r);
@@ -173,8 +198,10 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     desmontar();
     try {
       const p = await acharPlaca();
+      if (descartado) p?.device?.destroy();
       if (!p || descartado) throw new Error('sem placa');
       await montar(p);
+      if (descartado) return desmontar();
       desenhar();
       if (congelada) await motor.congelar();
     } catch (e) {
