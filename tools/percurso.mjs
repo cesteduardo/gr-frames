@@ -18,7 +18,7 @@ const sw = gl === 'swiftshader';
 const vk = gl === 'vulkan';
 const browser = await chromium.launch({
   headless: process.env.HEADLESS !== '0',
-  args: ['--enable-unsafe-webgpu', ...(vk ? ['--enable-features=Vulkan', '--use-vulkan=swiftshader', '--enable-unsafe-swiftshader'] : sw ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist']), '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
+  args: ['--enable-unsafe-webgpu', ...(vk ? ['--enable-features=Vulkan', '--use-vulkan=swiftshader', '--enable-unsafe-swiftshader'] : sw ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist']), '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...(process.env.GPU_ARGS || '').split(' ').filter(Boolean)],
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
 });
 const page = await browser.newPage({ viewport: { width: 2560, height: 1440 }, deviceScaleFactor: 1 });
