@@ -1,6 +1,7 @@
 {
   "versao": "3.0.0-a1 (fase do iPhone, ainda não publicada: APP_VERSION continua 2.6.6)",
   "data": "2026-12-01",
+  "codigo": "Tarefa 4 depois da rodada de conserto 1 (fila só no motor, exportação espera o palco, tema sem congelar de novo)",
   "maquina": "GTX 1660, Linux (CachyOS), viewport 1600x1000",
   "rolagem": {
     "ferramenta": "tools/rolagem.mjs --vezes N, ?motor=3d, iPhone parado com a imagem do motor (4 s de roda do mouse sobre o iframe; longos = quadros > 50 ms)",
@@ -10,12 +11,7 @@
       "execucoes": [
         {
           "longos": 0,
-          "max": 36,
-          "rolou": 1860
-        },
-        {
-          "longos": 0,
-          "max": 33,
+          "max": 32,
           "rolou": 1860
         },
         {
@@ -26,6 +22,11 @@
         {
           "longos": 0,
           "max": 18,
+          "rolou": 1860
+        },
+        {
+          "longos": 0,
+          "max": 37,
           "rolou": 1860
         },
         {
@@ -67,12 +68,12 @@
       "execucoes": [
         {
           "longos": 0,
-          "max": 35,
+          "max": 17,
           "rolou": 1860
         },
         {
           "longos": 0,
-          "max": 27,
+          "max": 18,
           "rolou": 1860
         },
         {
@@ -93,7 +94,7 @@
       ],
       "mediana": {
         "longos": 0,
-        "max": 27
+        "max": 18
       }
     }
   },
@@ -105,52 +106,52 @@
       "modo": "com janela",
       "giros": [
         {
-          "clique": 10,
-          "inicio": 13,
-          "movimento": 29,
+          "clique": 9,
+          "inicio": 12,
+          "movimento": 25,
           "quadrosAcima20": 3,
           "land": true
         },
         {
-          "clique": 6,
-          "inicio": 9,
-          "movimento": 25,
-          "quadrosAcima20": 4,
+          "clique": 7,
+          "inicio": 14,
+          "movimento": 30,
+          "quadrosAcima20": 3,
           "land": false
         },
         {
-          "clique": 5,
-          "inicio": 14,
-          "movimento": 31,
-          "quadrosAcima20": 0,
+          "clique": 6,
+          "inicio": 7,
+          "movimento": 20,
+          "quadrosAcima20": 1,
           "land": true
         },
         {
-          "clique": 16,
-          "inicio": 19,
+          "clique": 17,
+          "inicio": 20,
           "movimento": 35,
           "quadrosAcima20": 2,
           "land": false
         },
         {
           "clique": 6,
-          "inicio": 8,
-          "movimento": 22,
-          "quadrosAcima20": 0,
+          "inicio": 7,
+          "movimento": 25,
+          "quadrosAcima20": 5,
           "land": true
         },
         {
-          "clique": 4,
-          "inicio": 12,
-          "movimento": 29,
-          "quadrosAcima20": 2,
+          "clique": 5,
+          "inicio": 6,
+          "movimento": 19,
+          "quadrosAcima20": 1,
           "land": false
         }
       ],
       "mediana": {
-        "clique": 6,
-        "inicio": 12.5,
-        "movimento": 29
+        "clique": 6.5,
+        "inicio": 9.5,
+        "movimento": 25
       },
       "pior": {
         "movimento": 35
@@ -159,30 +160,30 @@
         {
           "cor": "Black",
           "clique": 1,
-          "quadro": 16,
+          "quadro": 1,
           "canvasNaHora": true,
-          "imagem": 69
+          "imagem": 49
         },
         {
           "cor": "Cosmic Orange",
           "clique": 1,
-          "quadro": 12,
+          "quadro": 10,
           "canvasNaHora": true,
-          "imagem": 67
+          "imagem": 64
         },
         {
           "cor": "Silver",
-          "clique": 2,
-          "quadro": 8,
+          "clique": 1,
+          "quadro": 10,
           "canvasNaHora": true,
           "imagem": 63
         },
         {
           "cor": "Deep Blue",
-          "clique": 1,
-          "quadro": 9,
+          "clique": 2,
+          "quadro": 8,
           "canvasNaHora": true,
-          "imagem": 60
+          "imagem": 56
         }
       ]
     },
@@ -192,84 +193,84 @@
       "modo": "com janela",
       "giros": [
         {
-          "clique": 12.1,
-          "inicio": 16,
-          "movimento": 33,
-          "quadrosAcima20": 4,
+          "clique": 12,
+          "inicio": 14,
+          "movimento": 24,
+          "quadrosAcima20": 2,
           "land": true
-        },
-        {
-          "clique": 7.1,
-          "inicio": 9,
-          "movimento": 23,
-          "quadrosAcima20": 8,
-          "land": false
-        },
-        {
-          "clique": 6.6,
-          "inicio": 10,
-          "movimento": 26,
-          "quadrosAcima20": 1,
-          "land": true
-        },
-        {
-          "clique": 7,
-          "inicio": 15,
-          "movimento": 31,
-          "quadrosAcima20": 1,
-          "land": false
         },
         {
           "clique": 6.5,
-          "inicio": 14,
-          "movimento": 30,
-          "quadrosAcima20": 3,
+          "inicio": 18,
+          "movimento": 34,
+          "quadrosAcima20": 2,
+          "land": false
+        },
+        {
+          "clique": 6.9,
+          "inicio": 9,
+          "movimento": 26,
+          "quadrosAcima20": 2,
           "land": true
         },
         {
-          "clique": 6.1,
+          "clique": 6.6,
+          "inicio": 14,
+          "movimento": 31,
+          "quadrosAcima20": 2,
+          "land": false
+        },
+        {
+          "clique": 6.2,
           "inicio": 8,
-          "movimento": 24,
-          "quadrosAcima20": 7,
+          "movimento": 25,
+          "quadrosAcima20": 1,
+          "land": true
+        },
+        {
+          "clique": 5.9,
+          "inicio": 12,
+          "movimento": 28,
+          "quadrosAcima20": 4,
           "land": false
         }
       ],
       "mediana": {
-        "clique": 6.8,
-        "inicio": 12,
-        "movimento": 28
+        "clique": 6.55,
+        "inicio": 13,
+        "movimento": 27
       },
       "pior": {
-        "movimento": 33
+        "movimento": 34
       },
       "troca_de_cor": [
         {
           "cor": "Black",
-          "clique": 2,
-          "quadro": 11,
+          "clique": 1.5,
+          "quadro": 2,
           "canvasNaHora": true,
-          "imagem": 75
+          "imagem": 40
         },
         {
           "cor": "Cosmic Orange",
-          "clique": 1.3,
-          "quadro": 12,
+          "clique": 1.2,
+          "quadro": 16,
           "canvasNaHora": true,
-          "imagem": 71
+          "imagem": 73
         },
         {
           "cor": "Silver",
-          "clique": 1.4,
-          "quadro": 12,
+          "clique": 1.2,
+          "quadro": 4,
           "canvasNaHora": true,
-          "imagem": 80
+          "imagem": 69
         },
         {
           "cor": "Deep Blue",
-          "clique": 1.3,
-          "quadro": 3,
+          "clique": 1.2,
+          "quadro": 15,
           "canvasNaHora": true,
-          "imagem": 46
+          "imagem": 104
         }
       ]
     },
@@ -279,52 +280,52 @@
       "modo": "headless",
       "giros": [
         {
-          "clique": 19.9,
-          "inicio": 23,
-          "movimento": 31,
-          "quadrosAcima20": 6,
-          "land": true
-        },
-        {
-          "clique": 13.2,
-          "inicio": 15,
+          "clique": 20.2,
+          "inicio": 22,
           "movimento": 37,
-          "quadrosAcima20": 2,
-          "land": false
-        },
-        {
-          "clique": 15.1,
-          "inicio": 17,
-          "movimento": 20,
-          "quadrosAcima20": 2,
+          "quadrosAcima20": 8,
           "land": true
         },
         {
-          "clique": 16.5,
-          "inicio": 18,
-          "movimento": 34,
+          "clique": 15,
+          "inicio": 16,
+          "movimento": 33,
           "quadrosAcima20": 3,
           "land": false
         },
         {
-          "clique": 14.7,
-          "inicio": 16,
-          "movimento": 33,
+          "clique": 24.8,
+          "inicio": 26,
+          "movimento": 43,
           "quadrosAcima20": 2,
           "land": true
         },
         {
-          "clique": 16.5,
-          "inicio": 18,
-          "movimento": 43,
+          "clique": 17.9,
+          "inicio": 19,
+          "movimento": 33,
+          "quadrosAcima20": 3,
+          "land": false
+        },
+        {
+          "clique": 21.6,
+          "inicio": 23,
+          "movimento": 25,
+          "quadrosAcima20": 2,
+          "land": true
+        },
+        {
+          "clique": 16.1,
+          "inicio": 17,
+          "movimento": 33,
           "quadrosAcima20": 3,
           "land": false
         }
       ],
       "mediana": {
-        "clique": 15.8,
-        "inicio": 17.5,
-        "movimento": 33.5
+        "clique": 19.049999999999997,
+        "inicio": 20.5,
+        "movimento": 33
       },
       "pior": {
         "movimento": 43
@@ -332,31 +333,31 @@
       "troca_de_cor": [
         {
           "cor": "Black",
-          "clique": 1.5,
-          "quadro": 3,
+          "clique": 1.2,
+          "quadro": 10,
           "canvasNaHora": true,
-          "imagem": 48
+          "imagem": 76
         },
         {
           "cor": "Cosmic Orange",
-          "clique": 1.2,
-          "quadro": 4,
+          "clique": 1.1,
+          "quadro": 15,
           "canvasNaHora": true,
-          "imagem": 74
+          "imagem": 81
         },
         {
           "cor": "Silver",
-          "clique": 1.3,
-          "quadro": 12,
+          "clique": 1,
+          "quadro": 16,
           "canvasNaHora": true,
-          "imagem": 94
+          "imagem": 70
         },
         {
           "cor": "Deep Blue",
-          "clique": 1.1,
-          "quadro": 16,
+          "clique": 1.4,
+          "quadro": 11,
           "canvasNaHora": true,
-          "imagem": 58
+          "imagem": 93
         }
       ]
     }

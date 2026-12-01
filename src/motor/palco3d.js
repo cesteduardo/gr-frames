@@ -94,7 +94,8 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     if (minha !== vez) return URL.revokeObjectURL(url);
     const velha = img.src;
     img.src = url;
-    Object.assign(img.dataset, { cor, tema, desc: id });
+    // tela recortada: o tema não entra na imagem, ela vale para o tema de agora
+    Object.assign(img.dataset, { cor, tema: desc?.tela?.recorte ? temaDe(escuro) : tema, desc: id });
     velha && URL.revokeObjectURL(velha);
     mostrar();
   }
@@ -258,13 +259,23 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       motor.cor(f);
       mostrar();
     },
-    // fundo da tela do motor (por baixo do site): o tema do aparelho
+    // fundo da tela do motor (por baixo do site): o tema do aparelho. Com a tela
+    // recortada (iPhone), esse fundo não aparece na imagem parada (medido: 0 px
+    // diferentes entre claro e escuro): a imagem de agora continua valendo e só
+    // ganha a marca do tema novo, sem congelar de novo
     tema(e) {
       e = !!e;
       if (e === escuro) return;
       escuro = e;
       motor.tema(e);
+      if (desc?.tela?.recorte && img.dataset.cor === fin && img.dataset.desc === desc.id) img.dataset.tema = temaDe(e);
       mostrar();
+    },
+    // resolve quando o aparelho está parado com a imagem parada de agora à mostra
+    // (ou não há aparelho do motor): a exportação copia a imagem, não a canvas viva
+    async esperar(ms = 4000) {
+      const t0 = performance.now();
+      while (dev && desc && dev.isConnected && (giro || !pronta() || img.hidden) && performance.now() - t0 < ms) await new Promise((r) => setTimeout(r, 16));
     },
     descartar() {
       palco.soltar();

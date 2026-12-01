@@ -556,6 +556,84 @@ await test('motor: DPR 1, 1,5 e 2 sem desalinhar', async () => {
     } finally { await q.context().close(); }
   }
 });
+// sem ?motor=3d o app fica igual à 2.6.6: aparelho pedido no meio de um giro fica
+// na fila e não troca no fim do giro (a 2.6.6 só esvazia a fila no fim de uma troca)
+await test('sem o motor: aparelho pedido no meio do giro fica como na 2.6.6', async () => {
+  const q = await page();
+  try {
+    await q.goto(BASE); await q.waitForTimeout(1500);
+    await q.click('#deviceSeg [data-device="ipad"]'); await q.waitForTimeout(1800);
+    await q.click('#rotateBtn'); await q.waitForTimeout(200);
+    ok(await q.evaluate(() => document.body.classList.contains('moving')), 'aos 200 ms o iPad não estava girando');
+    await q.click('#deviceSeg [data-device="android"]');
+    await q.waitForTimeout(3000);
+    const r = await q.evaluate(() => [prefs.device, !!document.querySelector('#device .dev.ipad'), prefs.ipadLand]);
+    ok(r[0] === 'ipad' && r[1] && r[2], 'devia continuar no iPad deitado: ' + JSON.stringify(r));
+    await noLeftovers(q);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+// exportar com o motor: logo depois de trocar a cor (a imagem parada nova ainda a
+// caminho) e no meio de um giro, o PNG sai com o corpo do aparelho na cor nova
+const corpoNoPng = (q, f) => q.evaluate(async (b64) => {
+  const i = new Image();
+  i.src = 'data:image/png;base64,' + b64;
+  await i.decode();
+  const k = new OffscreenCanvas(i.width, i.height).getContext('2d', { willReadFrequently: true });
+  k.drawImage(i, 0, 0);
+  const d = k.getImageData(0, i.height >> 1, i.width, 1).data;
+  for (let x = 0; x < i.width; x++) if (d[x * 4 + 3] > 200) { const j = (x + 4) * 4; return { x, px: [...d.slice(j, j + 4)], w: i.width, h: i.height }; }
+  return { x: -1, w: i.width, h: i.height };
+}, fs.readFileSync(f).toString('base64'));
+const laranja = (r) => r.px && r.px[3] > 200 && r.px[0] - r.px[2] > 60;
+await test('motor: exportar logo depois da cor e no meio do giro sai com o corpo', async () => {
+  // site de outro domínio: a cópia da página falha na hora e o aparelho é copiado
+  // logo depois do clique (a janela em que a imagem parada nova ainda não chegou)
+  const srv2 = await serve(SITE, 4803);
+  const q = await motorIphone();
+  try {
+    await q.click('#sideBg [data-value="none"]'); await q.selectOption('#sideSize', 'device');
+    await q.fill('#urlInput', 'http://127.0.0.1:4803/'); await q.press('#urlInput', 'Enter');
+    await q.waitForFunction(() => document.querySelector('.dev iframe').dataset.ext?.startsWith('http://127.0.0.1:4803'), null, { timeout: 10000 });
+    await q.waitForTimeout(1200);
+    await download(q, () => q.click('#sidePng')); // a 1ª carrega o html-to-image
+    await q.waitForTimeout(400);
+    // o que a exportação espera: logo depois da cor, esperar() só volta com a imagem
+    // parada da cor nova à mostra e a canvas dormindo
+    const e = await q.evaluate(async () => {
+      document.querySelector('#swatches button[title="Black"]').click();
+      const logo = !document.querySelector('.dev canvas.motor').hidden;
+      await motor3d.esperar();
+      const i = document.querySelector('.dev img.motor-parado');
+      return { logo, cor: i.dataset.cor, img: !i.hidden && i.complete, canvas: document.querySelector('.dev canvas.motor').hidden };
+    });
+    ok(e.cor === 'Black' && e.img && e.canvas, 'esperar() voltou antes da imagem parada: ' + JSON.stringify(e));
+    await q.waitForTimeout(300);
+    const f1 = await download(q, () => q.evaluate(() => { document.querySelector('#swatches button[title="Cosmic Orange"]').click(); document.querySelector('#sidePng').click(); }));
+    const r1 = await corpoNoPng(q, f1);
+    console.log(`      depois da cor: ${JSON.stringify(r1)}`);
+    ok(laranja(r1), 'PNG logo depois da cor sem o corpo laranja: ' + JSON.stringify(r1));
+    await q.waitForTimeout(600);
+    const f2 = await download(q, async () => { await q.click('#rotateBtn'); await q.waitForTimeout(150); await q.click('#sidePng'); });
+    const r2 = await corpoNoPng(q, f2);
+    console.log(`      no meio do giro: ${JSON.stringify(r2)}`);
+    ok(laranja(r2) && r2.w > r2.h, 'PNG no meio do giro: devia sair deitado e com o corpo: ' + JSON.stringify(r2));
+    ok(await q.evaluate(() => !document.querySelector('.motor-girando') && !document.querySelector('.dev .screen').style.transform), 'sobrou giro depois de exportar');
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); srv2.close(); }
+});
+// tema no iPhone (tela recortada): trocar com A não congela de novo (nada muda na imagem)
+await test('motor: tecla A no iPhone parado não congela de novo', async () => {
+  const q = await motorIphone();
+  try {
+    await q.waitForTimeout(600);
+    const antes = await q.evaluate(() => { const i = document.querySelector('.dev img.motor-parado'); window.__src = i.src; return window.grfMotor._ultimaImagem; });
+    await q.keyboard.press('a'); await q.waitForTimeout(500);
+    const r = await q.evaluate(() => { const i = document.querySelector('.dev img.motor-parado'); return [i.src === window.__src, i.dataset.tema, i.hidden, document.querySelector('.dev canvas.motor').hidden, window.grfMotor.tema]; });
+    ok(r[0] && r[1] === 'escuro' && !r[2] && r[3] && r[4] === 'escuro', 'A congelou de novo ou não marcou o tema: ' + JSON.stringify(r));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
 await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
 
 await browser.close(); srv.close();

@@ -1116,7 +1116,7 @@ function hookLinks(e, t) {
 const stage = $("#stage"),
   holder = $("#holder"),
   deviceBox = $("#device");
-// iPhone do motor 3D (?motor=3d): ver o fim do arquivo. { sincronizar, tema, ativo, girar }
+// iPhone do motor 3D (?motor=3d): ver o fim do arquivo. { sincronizar, tema, esperar, ativo, girar }
 let motor3d = null;
 let devEl = null,
   units = [],
@@ -1348,16 +1348,17 @@ async function morphDevice(e, t) {
       (t.apply(), savePrefs(), buildDevice());
       return;
     }
+    // iPhone no motor 3D (?motor=3d): o modelo gira e o site acompanha
+    const viaMotor = !!motor3d?.ativo();
     setBusy(!0);
     try {
-      // iPhone no motor 3D (?motor=3d): o modelo gira e o site acompanha
-      await (motor3d?.ativo() ? motor3d.girar(t) : rotateNow(t));
+      await (viaMotor ? motor3d.girar(t) : rotateNow(t));
     } finally {
       setBusy(!1);
     }
-    // aparelho pedido durante o giro (ficou na fila): troca agora, como no fim
-    // de uma troca (antes o pedido se perdia)
-    if (switchQueue) {
+    // no motor, o aparelho pedido durante o giro (ficou na fila) troca agora, como
+    // no fim de uma troca. Sem o motor fica como na 2.6.6 (o pedido não roda aqui).
+    if (viaMotor && switchQueue) {
       const a = switchQueue;
       ((switchQueue = null), a());
     }
@@ -4770,6 +4771,9 @@ function exportWhy(e) {
 async function renderDevice(e, t = null) {
   const a = [];
   let n = "";
+  // motor 3D: espera o giro acabar e a imagem parada da cor e do tema de agora
+  // (a canvas viva não sai na cópia do html-to-image)
+  await motor3d?.esperar();
   try {
     const o = await loadScript(window, "assets/vendor/html-to-image.js");
     for (const c of units)
@@ -7130,6 +7134,7 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
               : palco.cor(corIphone());
           },
           tema: (e) => palco.tema(e),
+          esperar: () => palco.esperar(),
           // o giro vai pelo motor: iPhone de agora com a imagem (ou a canvas) do motor
           ativo: () => noIphone() && palco.preso(devEl),
           // o mesmo que o rotateNow faz no iPhone, com o modelo girando no lugar do .dev
