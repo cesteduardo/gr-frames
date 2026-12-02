@@ -6,29 +6,29 @@
 //   .ios-status  barra de status: tocar leva o site ao topo (topo(), pelo app)
 //   .ios-home    barrinha de baixo: arrastar para cima vai para a tela de início
 //                (.sis-inicio), com o site como ícone; tocar no ícone volta
-//   .ip-island   Ilha Dinâmica: mostra o carregamento enquanto o site abre e o
-//                aviso do botão de ação (silencioso)
+//   .ip-island   Ilha Dinâmica: mostra o carregamento enquanto o site abre
 // Os botões do aro viram áreas clicáveis (.sis-botao) no lugar em que o modelo os
-// mostra (motor.cantosDaPeca): volume mostra o aviso de volume (.sis-volume),
-// o lateral apaga e acende a tela (.scr-off) e o de ação alterna o silencioso.
+// mostra (motor.cantosDaPeca): volume mostra o aviso de volume (.sis-volume) e
+// o lateral apaga e acende a tela (.scr-off). O de ação fica como está no modelo.
 // Site de outro domínio: sem acesso ao scroll dele, a barra fica como está.
 //
 // ligarSistemaIphone(devEl, frame, { motor, medir }) devolve a função que desliga
 // tudo; ela também leva topo(), que o app chama no toque da barra de status.
 // medir(): o app mede o iframe de novo (a barra mudou a altura do lugar do site).
+// limparCloneIphone(el): tira de uma cópia do aparelho (a apresentação exportada)
+// o que é do sistema, e devolve a barra inteira e o site à mostra.
 import { posicao } from '../motor/palco3d.js';
 
 const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
 // a mola das animações do iOS (sai rápido e assenta devagar) e a saída do app
 const MOLA = 'cubic-bezier(.32,.72,0,1)';
 const SAIDA = 'cubic-bezier(.3,0,.2,1)';
-const BOTOES = ['acao', 'volume+', 'volume-', 'lateral'];
-const ROTULO = { acao: 'Botão de Ação', 'volume+': 'Aumentar volume', 'volume-': 'Diminuir volume', lateral: 'Botão lateral' };
+const BOTOES = ['volume+', 'volume-', 'lateral'];
+const ROTULO = { 'volume+': 'Aumentar volume', 'volume-': 'Diminuir volume', lateral: 'Botão lateral' };
 // rolagem: quanto o site anda numa direção antes de a barra mudar (px)
 const PASSO = 24;
 // arrastar a barrinha: a partir de quanto (px na tela) vai para a tela de início
 const ARRASTO = 60;
-const SINO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5 5 0 0 0-5 5v3.6c0 .9-.3 1.8-.9 2.5L5 15.5h14l-1.1-1.4c-.6-.7-.9-1.6-.9-2.5V8a5 5 0 0 0-5-5Z"/><path d="M10 18.5a2 2 0 0 0 4 0"/></svg>';
 const LUPA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 4.5 4.5"/></svg>';
 
 // marcador de 0 px em el (posicionado), no ponto local (x, y): onde ele cai na página
@@ -56,6 +56,25 @@ function larguraDoTexto(input) {
   return regua.measureText(input.value || input.placeholder || '').width;
 }
 
+// o que o sistema põe no aparelho, para tirar de uma cópia dele
+const DO_SISTEMA = '.sis-inicio, .sis-botoes, .sis-volume, .sis-gira, .sis-off';
+const CLASSES = ['sis-iphone', 'sis-em-inicio', 'sis-arrastando'];
+export function limparCloneIphone(el) {
+  if (!el) return el;
+  el.querySelectorAll(DO_SISTEMA).forEach((x) => x.remove());
+  el.classList.remove(...CLASSES);
+  el.querySelectorAll('.' + CLASSES.join(', .')).forEach((x) => x.classList.remove(...CLASSES));
+  el.querySelectorAll('.ip-island.carregando').forEach((x) => x.classList.remove('carregando'));
+  // a barra do Safari inteira (a pílula encolhida tem a largura do domínio)
+  el.querySelectorAll('.ios-safari.compacta').forEach((b) => {
+    b.classList.remove('compacta');
+    b.querySelectorAll('.addr').forEach((a) => a.style.removeProperty('width'));
+  });
+  // o site no meio do arrasto ou da volta: no lugar
+  el.querySelectorAll('.scr-in').forEach((x) => { for (const k of ['translate', 'scale', 'opacity', 'border-radius', 'overflow']) x.style.removeProperty(k); });
+  return el;
+}
+
 export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
   const tela = devEl?.querySelector('.ip-screen'), scrIn = tela?.querySelector('.scr-in'), corpo = devEl?.querySelector('.ip-body'), foto = devEl?.querySelector('.ip-photo');
   const nada = () => { };
@@ -78,9 +97,10 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
     for (let e = el; e && e !== scrIn; e = e.offsetParent) (x += e.offsetLeft), (y += e.offsetTop);
     return [x, y, el.offsetWidth, el.offsetHeight];
   };
-  function compactar(sim) {
+  // forcar (ao desligar): a barra volta inteira mesmo no meio do giro, sem animar
+  function compactar(sim, forcar = false) {
     const b = safari();
-    if (!b || sim === compacta || devEl.classList.contains('motor-girando')) return;
+    if (!b || (!forcar && (sim === compacta || devEl.classList.contains('motor-girando')))) return;
     compacta = sim;
     const pilula = b.querySelector('.ios-pill'), antes = pilula && local(pilula), addr = b.querySelector('.addr');
     b.classList.toggle('compacta', sim);
@@ -88,6 +108,7 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
     if (addr) addr.style.width = sim ? `${Math.ceil(larguraDoTexto(addr)) + 2}px` : '';
     // o iframe tem tamanho próprio (em pt do aparelho): o app o mede de novo
     medir?.();
+    if (forcar) return;
     // o iframe muda de altura: o scroll que isso causa não conta como rolagem
     quieto = performance.now() + 150;
     if (!pilula || reduzir.matches || !antes[2]) return;
@@ -147,13 +168,11 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
     } catch { }
   }
 
-  // ---- Ilha Dinâmica: carregando e avisos -------------------------------------
+  // ---- Ilha Dinâmica: carregando ---------------------------------------------
   const gira = document.createElement('i');
   gira.className = 'sis-gira';
   gira.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
-  const aviso = document.createElement('span');
-  aviso.className = 'sis-aviso';
-  ilha?.append(gira, aviso);
+  ilha?.append(gira);
   let limite = 0;
   function carregando(sim) {
     if (!ilha) return;
@@ -166,17 +185,19 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
   // página nova traz outra janela
   function saindo(e) {
     carregando(true);
+    sairDoInicio();
     if (e?.type === 'pagehide') soltarJanela();
   }
   // o app troca o endereço do iframe (src ou srcdoc): começou a abrir
   const mo = new MutationObserver((ms) => {
-    if (ms.some((m) => m.target === quadro())) carregando(true);
+    if (ms.some((m) => m.target === quadro())) (carregando(true), sairDoInicio());
   });
   mo.observe(devEl, { subtree: true, attributes: true, attributeFilter: ['src', 'srcdoc'] });
   devEl.addEventListener('load', (e) => {
     if (e.target !== quadro()) return;
     carregando(false);
-    compactar(false); // página nova abre com a barra inteira
+    sairDoInicio(); // página nova abre à mostra, mesmo vinda da tela de início
+    compactar(false); // e com a barra inteira
     ligarJanela();
   }, { capture: true, signal: ac.signal });
   try {
@@ -300,6 +321,16 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
       devEl.classList.remove('sis-arrastando');
     });
   }
+  // uma navegação nova (outro endereço, R) volta ao site na hora, sem animar
+  function sairDoInicio() {
+    if (!naInicio && !animInicio) return;
+    animInicio?.cancel();
+    animInicio = null;
+    naInicio = false;
+    limparSite();
+    inicio.hidden = true;
+    devEl.classList.remove('sis-em-inicio', 'sis-arrastando');
+  }
   appSite.addEventListener('click', () => {
     if (!naInicio || animInicio) return;
     const g = geometria(), n = noIcone(g);
@@ -357,12 +388,17 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
   volume.hidden = true;
   volume.innerHTML = '<i class="sis-nivel"></i>';
   tela.append(volume);
-  let nivel = 0.5, tVolume = 0, tAviso = 0, silencioso = false, apagada = null, tentativas = 0;
+  let nivel = 0.5, tVolume = 0, apagada = null, tentativas = 0, tBotoes = 0;
+  const girando = () => devEl.classList.contains('motor-girando');
+  // as áreas saem da pose de agora: no giro ficam para o fim dele (o observador
+  // abaixo as refaz quando o aparelho assenta)
   function porBotoes() {
+    cancelar(tBotoes);
+    if (girando()) return;
     botoes.textContent = '';
     const c = Object.fromEntries(BOTOES.map((n) => [n, motor?.cantosDaPeca?.(n)]));
     // o modelo ainda não carregou: tenta de novo
-    if (!c.lateral && tentativas++ < 40) return depois(250, porBotoes);
+    if (!c.lateral && tentativas++ < 40) return (tBotoes = depois(250, porBotoes));
     for (const nome of BOTOES) {
       const r = c[nome];
       if (!r) continue;
@@ -371,9 +407,11 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
       b.dataset.peca = nome;
       b.setAttribute('role', 'button');
       b.setAttribute('aria-label', ROTULO[nome]);
-      // de frente o botão é um filete de 3 a 4 px: a área de toque tem pelo menos 18
-      const cx = (r.tl[0] + r.br[0]) / 2, w = Math.max(18, r.br[0] - r.tl[0]);
-      b.style.cssText = `left:${cx - w / 2}px;top:${r.tl[1]}px;width:${w}px;height:${r.br[1] - r.tl[1]}px`;
+      // de frente o botão é um filete de 3 a 4 px (deitado, na altura): a área de
+      // toque tem pelo menos 18 px nos dois sentidos
+      const cx = (r.tl[0] + r.br[0]) / 2, cy = (r.tl[1] + r.br[1]) / 2;
+      const w = Math.max(18, r.br[0] - r.tl[0]), h = Math.max(18, r.br[1] - r.tl[1]);
+      b.style.cssText = `left:${cx - w / 2}px;top:${cy - h / 2}px;width:${w}px;height:${h}px`;
       botoes.append(b);
     }
     // o aviso de volume fica rente à tela, na altura dos botões de volume
@@ -386,6 +424,14 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
     }
   }
   porBotoes();
+  let giravaAntes = girando();
+  const moGiro = new MutationObserver(() => {
+    const g = girando();
+    if (g === giravaAntes) return;
+    giravaAntes = g;
+    if (!g) (tentativas = 0), porBotoes();
+  });
+  moGiro.observe(devEl, { attributes: true, attributeFilter: ['class'] });
   function mostrarVolume() {
     volume.style.setProperty('--nivel', nivel);
     volume.hidden = false;
@@ -395,15 +441,6 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
       volume.classList.remove('aberto');
       tVolume = depois(reduzir.matches ? 0 : 220, () => (volume.hidden = true));
     });
-  }
-  function mostrarAviso() {
-    if (!ilha) return;
-    // silencioso: o sino riscado, em vermelho
-    aviso.innerHTML = `${silencioso ? SINO.replace('</svg>', '<path d="M4 3.5 20 19.5"/></svg>') : SINO}<b>${silencioso ? 'Silencioso' : 'Toque'}</b>`;
-    aviso.classList.toggle('mudo', silencioso);
-    ilha.classList.add('avisando');
-    cancelar(tAviso);
-    tAviso = depois(1600, () => ilha.classList.remove('avisando'));
   }
   // lateral: a tela apaga; de novo (ou um toque na tela, como no iPhone), acende
   function lateral() {
@@ -428,16 +465,13 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
       nivel = Math.min(1, Math.max(0, Math.round((nivel + (nome === 'volume+' ? 1 : -1) / 16) * 16) / 16));
       if (!apagada) mostrarVolume();
     } else if (nome === 'lateral') lateral();
-    else if (nome === 'acao') {
-      silencioso = !silencioso;
-      if (!apagada) mostrarAviso();
-    }
   }, sinal);
 
   // ---- desligar ---------------------------------------------------------------
   function desligar() {
     ac.abort();
     mo.disconnect();
+    moGiro.disconnect();
     soltarJanela();
     pararTopo();
     for (const t of timers) clearTimeout(t);
@@ -447,9 +481,10 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
     limparSite();
     apagada?.remove();
     apagada = null;
-    for (const el of [gira, aviso, inicio, botoes, volume]) el.remove();
-    ilha?.classList.remove('carregando', 'avisando');
-    compactar(false);
+    for (const el of [gira, inicio, botoes, volume]) el.remove();
+    ilha?.classList.remove('carregando');
+    // a placa pode cair no meio do giro: a barra volta inteira assim mesmo
+    compactar(false, true);
     devEl.classList.remove('sis-iphone', 'sis-em-inicio', 'sis-arrastando');
   }
   desligar.topo = topo;

@@ -7003,7 +7003,7 @@ button.itog:focus-visible {
   background: #fff;
   transition: height 0.18s;
 }
-/* Ilha Dinâmica: alarga para o carregamento e para o aviso do botão de ação */
+/* Ilha Dinâmica: alarga para o carregamento */
 .iphone.sis-iphone .ip-island {
   transition:
     width 0.42s var(--sis-mola),
@@ -7012,10 +7012,6 @@ button.itog:focus-visible {
 .iphone.sis-iphone .ip-island.carregando {
   width: 112px;
   margin-left: -56px;
-}
-.iphone.sis-iphone .ip-island.avisando {
-  width: 176px;
-  margin-left: -88px;
 }
 .sis-gira {
   position: absolute;
@@ -7030,9 +7026,6 @@ button.itog:focus-visible {
 .ip-island.carregando .sis-gira {
   opacity: 1;
   animation: sis-gira 0.8s steps(8) infinite;
-}
-.ip-island.avisando .sis-gira {
-  opacity: 0;
 }
 .sis-gira i {
   position: absolute;
@@ -7058,35 +7051,6 @@ button.itog:focus-visible {
     transform: rotate(360deg);
   }
 }
-.sis-aviso {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 40px 0 14px;
-  color: #fff;
-  font: 600 14px var(--sys);
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.16s;
-}
-.ip-island.avisando .sis-aviso {
-  opacity: 1;
-  transition-delay: 0.14s;
-}
-.sis-aviso.mudo {
-  color: #ff453a;
-}
-.sis-aviso svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 /* lateral: a tela apagada; um toque nela acende (como no iPhone) */
 .scr-off.sis-off {
   pointer-events: auto;
@@ -7095,8 +7059,7 @@ button.itog:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .iphone.sis-iphone .ip-island,
   .sis-volume,
-  .sis-nivel,
-  .sis-aviso {
+  .sis-nivel {
     transition: none;
   }
   .ip-island.carregando .sis-gira {

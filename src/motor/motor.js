@@ -28,7 +28,7 @@ import { carregarEstudio, luzDoRenderizador, luzDaCena } from './estudio.js';
 export { FRENTE };
 export { IPHONE } from './aparelhos/iphone.js';
 export { criarPalco3d, EASE_IO, GIRO_MS } from './palco3d.js';
-export { ligarSistemaIphone } from '../sistema/iphone.js';
+export { ligarSistemaIphone, limparCloneIphone } from '../sistema/iphone.js';
 
 const GRAU = Math.PI / 180;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));

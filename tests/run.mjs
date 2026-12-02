@@ -730,14 +730,59 @@ await test('iPhone: botões do lado', async () => {
     const dn = await q.evaluate(() => window.grfMotor.clicar('volume-'));
     ok(dn?.alvo === 'volume-' && dn.y > up.y, 'volume- abaixo do volume+: ' + JSON.stringify([up, dn]));
     const lat = await q.evaluate(() => window.grfMotor.clicar('lateral'));
+    // o botão de ação fica acima do volume e não faz nada (não é um dos comportamentos)
+    const ilha0 = await q.evaluate(() => document.querySelector('.dev .ip-island').className);
     const ac = await q.evaluate(() => window.grfMotor.clicar('acao'));
-    ok(lat?.alvo === 'lateral' && ac?.alvo === 'acao' && lat.x > up.x && ac.y < up.y, 'lateral à direita, ação acima do volume: ' + JSON.stringify([up, lat, ac]));
+    ok(lat?.alvo === 'lateral' && lat.x > up.x && ac && ac.y < up.y, 'lateral à direita, ação acima do volume: ' + JSON.stringify([up, lat, ac]));
+    ok(ac.alvo !== 'acao' && !(await q.$('.dev [data-peca="acao"], .dev .sis-aviso')), 'o botão de ação não devia ter área nem aviso: ' + JSON.stringify(ac));
+    await q.waitForTimeout(150);
+    ok(await q.evaluate((c) => document.querySelector('.dev .ip-island').className === c, ilha0), 'o botão de ação mudou a ilha');
     await q.waitForTimeout(400);
     ok(await q.evaluate(() => { const e = document.querySelector('.dev .scr-off'); return !!e && +getComputedStyle(e).opacity > 0.9; }), 'lateral: a tela não apagou');
     await q.mouse.click(lat.x, lat.y); await q.waitForTimeout(700);
     ok(await q.evaluate(() => !document.querySelector('.dev .scr-off')), 'lateral de novo: a tela não acendeu');
     await noLeftovers(q);
     ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('iPhone: botões no lugar depois de girar', async () => {
+  const q = await motorAmostra();
+  const assentar = () => q.waitForFunction(() => !document.querySelector('.dev.motor-girando'), null, { timeout: 8000 }).then(() => q.waitForTimeout(400));
+  try {
+    // as áreas saem da pose de agora: nunca refeitas no meio do giro
+    await q.evaluate(() => { const b = document.querySelector('.dev .sis-botoes'); window.__areas = []; new MutationObserver(() => window.__areas.push(document.querySelector('.dev').classList.contains('motor-girando'))).observe(b, { childList: true }); });
+    for (const pose of ['deitado', 'em pé']) {
+      await q.click('#rotateBtn'); await q.waitForTimeout(100);
+      ok(await q.evaluate(() => !!document.querySelector('.dev.motor-girando')), `${pose}: o giro não começou`);
+      await assentar();
+      const r = await q.evaluate(() => ['volume+', 'volume-', 'lateral'].map((n) => window.grfMotor.clicar(n)?.alvo));
+      ok(r[0] === 'volume+' && r[1] === 'volume-' && r[2] === 'lateral', `${pose}: as áreas dos botões não acompanharam o giro: ` + JSON.stringify(r));
+      // o lateral apagou a tela: acende de novo
+      await q.evaluate(() => window.grfMotor.clicar('lateral')); await q.waitForTimeout(500);
+      ok(await q.evaluate(() => !document.querySelector('.dev .scr-off')), `${pose}: a tela não acendeu`);
+    }
+    ok(await q.evaluate(() => !window.__areas.includes(true)), 'as áreas dos botões foram refeitas no meio do giro: ' + JSON.stringify(await q.evaluate(() => window.__areas)));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+// a placa cai no meio do giro: o app volta à 2.6 com a barra inteira
+await test('iPhone: motor cai no meio do giro e a barra volta inteira', async () => {
+  const q = await motorAmostra();
+  try {
+    const ih0 = await q.evaluate(() => document.querySelector('.dev iframe').contentWindow.innerHeight);
+    await rolarSite(q, 600); await q.waitForTimeout(500);
+    ok(await q.evaluate(() => document.querySelector('.dev .ios-safari').classList.contains('compacta')), 'a barra não encolheu');
+    await q.click('#rotateBtn'); await q.waitForTimeout(150);
+    ok(await q.evaluate(() => !!document.querySelector('.dev.motor-girando')), 'o giro não começou');
+    await q.evaluate(() => document.querySelector('.dev .motor-host').dispatchEvent(new CustomEvent('motor:perdido', { detail: 'teste' })));
+    await q.waitForTimeout(2500);
+    const r = await q.evaluate(() => { const b = document.querySelector('.dev .ios-safari'); return { compacta: b.classList.contains('compacta'), largura: b.querySelector('.addr').style.width, sis: document.querySelectorAll('.sis-iphone, .sis-botoes, .sis-inicio').length, motor: motor3d === null }; });
+    ok(!r.compacta && !r.largura && !r.sis && r.motor, 'depois da queda devia voltar a barra inteira, sem o sistema: ' + JSON.stringify(r));
+    // deitado na 2.6, a tela é outra; em pé de novo, o site tem a altura de antes
+    await q.click('#rotateBtn'); await q.waitForTimeout(1600);
+    const ih1 = await q.evaluate(() => document.querySelector('.dev iframe').contentWindow.innerHeight);
+    ok(ih1 === ih0, `em pé de novo, a altura do site devia voltar a ${ih0}: ${ih1}`);
+    ok(!q.errors.filter((e) => !/motor 3D/.test(e)).length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });
 await test('iPhone: ilha mostra carregando', async () => {
@@ -765,6 +810,63 @@ await test('iPhone: ilha mostra carregando', async () => {
       ok(fim[1] === false || (fim[1] === 'load' && l.slice(0, iLoad).reverse().find((e) => e[1] !== 'load')?.[1] === false), `${destino}: a ilha devia parar no load: ` + JSON.stringify(l));
       ok(await q.evaluate(() => !document.querySelector('.dev .ip-island').classList.contains('carregando')), `${destino}: ficou carregando depois do load`);
     }
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); srv2.close(); }
+});
+// arrasta a barrinha 120 px para cima e espera a tela de início
+const paraOInicio = async (q) => {
+  const b = await q.locator('.dev .ios-home').boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await q.mouse.move(x, y); await q.mouse.down();
+  for (let i = 1; i <= 12; i++) { await q.mouse.move(x, y - i * 10); await q.waitForTimeout(16); }
+  await q.mouse.up(); await q.waitForTimeout(700);
+  ok(await q.evaluate(`${naTela('.dev .sis-inicio')} && !${naTela('.dev iframe')}`), 'não foi para a tela de início');
+};
+await test('iPhone: apresentação exportada da tela de início mostra o site', async () => {
+  const q = await motorAmostra();
+  try {
+    await rolarSite(q, 600); await q.waitForTimeout(500);
+    ok(await q.evaluate(() => document.querySelector('.dev .ios-safari').classList.contains('compacta')), 'a barra não encolheu antes de exportar');
+    await paraOInicio(q);
+    await q.click('#sidePresent'); await q.waitForTimeout(300);
+    const f = await download(q, () => q.click('#prFile'));
+    ok(await q.evaluate(`${naTela('.dev .sis-inicio')} && document.querySelector('.dev').classList.contains('sis-em-inicio')`), 'exportar tirou o app da tela de início');
+    const r = await page({ viewport: { width: 390, height: 844 } });
+    await r.goto('file://' + f); await r.waitForTimeout(1500);
+    const v = await r.evaluate(`({ sobra: [...document.querySelectorAll('.sis-em-inicio, .sis-inicio, .sis-botoes, .sis-volume, .sis-gira, .sis-iphone, .compacta, .carregando')].map((e) => e.className), site: ${naTela('iframe')}, h1: document.querySelector('iframe')?.contentDocument?.querySelector('h1')?.textContent || '' })`);
+    console.log(`      pacote: ${JSON.stringify(v)}`);
+    ok(!v.sobra.length && v.site && v.h1, 'o pacote devia mostrar o site, sem o sistema: ' + JSON.stringify(v));
+    // a imagem parada do motor vai no pacote com o endereço blob: do app, que o
+    // file:// não abre (vem da T3/T4, não do sistema; anotado no relatório da T5)
+    const erros = r.errors.filter((e) => !/Not allowed to load local resource: blob:/.test(e));
+    ok(!erros.length, erros.join(' | '));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('iPhone: navegar da tela de início volta ao site', async () => {
+  const srv2 = await serve(SITE, 4806);
+  const q = await motorAmostra();
+  const noSite = () => q.evaluate(`[${naTela('.dev iframe')}, !${naTela('.dev .sis-inicio')}, !document.querySelector('.dev').classList.contains('sis-em-inicio'), !/scale|translate/.test(document.querySelector('.dev .scr-in').style.cssText)]`);
+  try {
+    // R recarrega o site: volta a ele
+    await paraOInicio(q);
+    await q.evaluate(() => document.activeElement?.blur());
+    await q.keyboard.press('r'); await q.waitForTimeout(1500);
+    const b = await noSite();
+    ok(b.every(Boolean), 'R na tela de início: o site devia aparecer: ' + JSON.stringify(b));
+    // outro endereço
+    await paraOInicio(q);
+    await q.fill('#urlInput', 'http://127.0.0.1:4806/'); await q.press('#urlInput', 'Enter');
+    await q.waitForFunction(() => document.querySelector('.dev iframe').dataset.ext?.startsWith('http://127.0.0.1:4806'), null, { timeout: 10000 });
+    await q.waitForTimeout(1200);
+    const a = await noSite();
+    ok(a.every(Boolean), 'outro endereço na tela de início: o site devia aparecer: ' + JSON.stringify(a));
+    // o ícone é o do site novo
+    await paraOInicio(q);
+    const nome = await q.evaluate(() => [document.querySelector('.dev .sis-nome').textContent, document.querySelector('.dev .sis-icone').textContent, document.querySelector('.dev .addr').value]);
+    console.log(`      ícone depois de navegar: ${JSON.stringify(nome)}`);
+    // outro domínio: sem acesso ao título, o nome vem do endereço
+    ok(nome[2] === '127.0.0.1:4806' && nome[0] === '127' && nome[1] === '1', 'o ícone devia ser o do site novo: ' + JSON.stringify(nome));
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); srv2.close(); }
 });

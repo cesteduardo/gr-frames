@@ -6950,6 +6950,7 @@ async function buildPackage() {
           "iframe, .scr-off, .dmenu, .dhud, .fold-rig, .shot",
         )
         .forEach((v) => v.remove()),
+        motor3d?.limparClone(i),
         (i.style.transform = ""),
         (i.style.opacity = ""));
       const [r, c] = devSize();
@@ -7154,6 +7155,9 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           },
           // toque na barra de status (false: o site é de outro domínio)
           topo: (u) => sisDev === u?.el && !!sisOff?.topo(),
+          // a cópia do aparelho na apresentação sai sem o sistema (tela de início,
+          // barra encolhida, ilha carregando): o site à mostra
+          limparClone: (el) => m.limparCloneIphone(el),
           tema: (e) => palco.tema(e),
           esperar: () => palco.esperar(),
           // o giro vai pelo motor: iPhone de agora com a imagem (ou a canvas) do motor
