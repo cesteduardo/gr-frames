@@ -361,5 +361,59 @@
         }
       ]
     }
+  },
+  "rolagem_tarefa5": {
+    "ferramenta": "tools/rolagem.mjs --vezes N, ?motor=3d, com o sistema do iPhone (src/sistema/iphone.js): a barra do Safari encolhe no começo da rolagem e o iframe cresce 86 pt (rolou 1774 em vez de 1860)",
+    "limite": "Ruling F: Firefox mediana de 5 com janela, longos <= 4 e max <= 70 ms; Chromium longos <= 1",
+    "firefox": {
+      "modo": "com janela (DISPLAY=:0), firefox-1538, backend webgl2",
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 18
+        },
+        {
+          "longos": 0,
+          "max": 17
+        },
+        {
+          "longos": 0,
+          "max": 18
+        },
+        {
+          "longos": 0,
+          "max": 18
+        },
+        {
+          "longos": 0,
+          "max": 18
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 18
+      }
+    },
+    "chromium": {
+      "modo": "headless, GPU_ARGS=--use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu",
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 17
+        },
+        {
+          "longos": 0,
+          "max": 17
+        },
+        {
+          "longos": 0,
+          "max": 17
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 17
+      }
+    }
   }
 }

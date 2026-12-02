@@ -3400,7 +3400,8 @@ function act(e, t = focused) {
       break;
     }
     case "top":
-      scrollTop(t);
+      // iPhone do motor: o sistema leva ao topo como o iOS (sem ele, a 2.6)
+      motor3d?.topo(t) || scrollTop(t);
       break;
     case "full":
       $("#chromeTog").click();
@@ -7082,15 +7083,32 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           dpr = Math.min(3, 2 * (devicePixelRatio || 1)),
           motor = await m.criarMotor(host, { dpr });
         if (!motor) return;
-        let ligado = !0;
+        let ligado = !0,
+          // o iPhone de agora funciona como iPhone (src/sistema/iphone.js): barras,
+          // gestos e botões; desligado ao sair do aparelho ou do motor
+          sisDev = null,
+          sisOff = null;
         const corIphone = () => prefs.finish[finishKey("iphone")],
           noIphone = () => prefs.device === "iphone" && !!devEl?.querySelector(".ip-photo"),
+          sistema = () => {
+            sisDev !== devEl &&
+              (sisOff?.(),
+              (sisDev = devEl),
+              (sisOff = m.ligarSistemaIphone(devEl, devEl.querySelector("iframe"), {
+                motor,
+                medir: () => units.forEach(sizeFrame),
+              })));
+          },
+          semSistema = () => {
+            (sisOff?.(), (sisOff = sisDev = null));
+          },
           // a placa caiu de vez ou congelar falhou: fica a 2.6 pelo resto da sessão
           desligar = (e) => {
             ligado &&
               (e && console.warn("motor 3D", e),
               (ligado = !1),
               (motor3d = null),
+              semSistema(),
               palco.descartar(),
               motor.descartar());
           },
@@ -7128,11 +7146,14 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           // chamado a cada setFinish (troca de cor e de aparelho): o palco vai para
           // o iPhone de agora (ou sai); aparelho novo, mostra; cor nova, muda direto
           sincronizar() {
-            if (!noIphone()) return palco.soltar();
-            palco.prender(devEl, devEl.querySelector("iframe"))
+            if (!noIphone()) return (semSistema(), palco.soltar());
+            (palco.prender(devEl, devEl.querySelector("iframe"))
               ? palco.trocar(m.IPHONE, corIphone()).catch(desligar)
-              : palco.cor(corIphone());
+              : palco.cor(corIphone()),
+              sistema());
           },
+          // toque na barra de status (false: o site é de outro domínio)
+          topo: (u) => sisDev === u?.el && !!sisOff?.topo(),
           tema: (e) => palco.tema(e),
           esperar: () => palco.esperar(),
           // o giro vai pelo motor: iPhone de agora com a imagem (ou a canvas) do motor

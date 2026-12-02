@@ -4,7 +4,7 @@
 // usa chama acordar() para mostrar. Sem placa de vídeo de verdade, criarMotor
 // devolve null e o app fica com o aparelho de CSS da 2.6.
 //
-// Aparelho = { id, glb, tela: { no, w, h, recorte? }, esticar?, materiais: (fin) => { [material]: props }, poses? }
+// Aparelho = { id, glb, tela: { no, w, h, recorte? }, esticar?, materiais: (fin) => { [material]: props }, poses?, pecas? }
 //   glb: relativo a este arquivo (assets/); vazio = aparelho mínimo de teste, só o
 //     plano da tela (tela.w × tela.h).
 //   tela.recorte: a tela sai transparente, com os furos dela (ilha, câmera)
@@ -14,6 +14,10 @@
 //     evenBottomBezel do render.ts: a antena de baixo não entra na borda).
 //   esticar: a caixa do modelo ocupa o host inteiro, nos dois eixos (a moldura de
 //     foto da 2.6 também é esticada pelo CSS); senão, a caixa cabe no host.
+//   pecas: { [nome]: { no } | { caixa: [[x, y, z], [x, y, z]] } }: botões e outras
+//     peças que o sistema do aparelho (src/sistema/) torna clicáveis. no = nó do GLB;
+//     caixa = caixa medida no modelo (espaço da cena do GLB), quando o botão não
+//     é um nó à parte. cantosDaPeca(nome) devolve onde ela aparece no host.
 import { WebGPURenderer, Scene, Group, Mesh, PlaneGeometry, MeshBasicMaterial, OrthographicCamera, Box3, Vector2, Vector3, Quaternion, Matrix4, BufferGeometry, Float32BufferAttribute, ShapeUtils, NoBlending, DoubleSide } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
@@ -24,6 +28,7 @@ import { carregarEstudio, luzDoRenderizador, luzDaCena } from './estudio.js';
 export { FRENTE };
 export { IPHONE } from './aparelhos/iphone.js';
 export { criarPalco3d, EASE_IO, GIRO_MS } from './palco3d.js';
+export { ligarSistemaIphone } from '../sistema/iphone.js';
 
 const GRAU = Math.PI / 180;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -216,7 +221,9 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   if (!placa) return null;
 
   // estado que os testes e o percurso leem
-  const grf = (window.grfMotor = { backend: null, desenhando: false, tema: 'claro', _ultimaImagem: null, _perder: () => perder(), _descartar: () => motor.descartar() });
+  // clicar(peca): clica no ponto da página onde a peça do modelo aparece (o que
+  // estiver ali recebe o clique, como um dedo); devolve { x, y, alvo }
+  const grf = (window.grfMotor = { backend: null, desenhando: false, tema: 'claro', _ultimaImagem: null, _perder: () => perder(), _descartar: () => motor.descartar(), clicar: (nome) => clicar(nome) });
 
   const scene = new Scene();
   const pivo = new Group(); // gira em torno do centro do aparelho
@@ -534,6 +541,34 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       }
       return cantos;
     },
+    // retângulo (px CSS relativos ao host) onde a peça `nome` do aparelho aparece,
+    // na pose de agora: os 8 cantos da caixa dela projetados, { tl, tr, br, bl }.
+    // null se o aparelho não tem a peça (ou ainda não carregou)
+    cantosDaPeca(nome) {
+      const p = desc?.pecas?.[nome];
+      if (!p || !raiz || !w || !h) return null;
+      aplicarPose(atual);
+      const b = new Box3();
+      let m = null;
+      if (p.no) {
+        const o = raiz.getObjectByName(p.no);
+        if (!o) return null;
+        b.setFromObject(o); // já no mundo
+      } else {
+        b.min.fromArray(p.caixa[0]);
+        b.max.fromArray(p.caixa[1]);
+        m = raiz.matrixWorld; // a caixa está no espaço da cena do GLB
+      }
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+        if (m) v.applyMatrix4(m);
+        v.project(camera);
+        const x = ((v.x + 1) / 2) * (w + 2 * mx) - mx, y = ((1 - v.y) / 2) * (h + 2 * my) - my;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      return { tl: [x0, y0], tr: [x1, y0], br: [x1, y1], bl: [x0, y1] };
+    },
     // margem da canvas em volta do host (px CSS) e densidade; 0, 0 = só o host.
     // Redimensiona a canvas (ela fica em branco): desenhe antes de mostrar.
     margem(x = 0, y = 0, densidade = dpr) {
@@ -567,6 +602,26 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       desmontar();
     },
   };
+
+  // ponto da peça na página (o host pode estar ampliado ou girado pelo CSS): um
+  // marcador de 0 px no host diz onde; o que estiver ali recebe o clique
+  function clicar(nome) {
+    const c = motor.cantosDaPeca(nome);
+    if (!c) return null;
+    const k = document.createElement('i');
+    k.style.cssText = `position:absolute;left:${(c.tl[0] + c.br[0]) / 2}px;top:${(c.tl[1] + c.br[1]) / 2}px;width:0;height:0`;
+    host.append(k);
+    const r = k.getBoundingClientRect();
+    k.remove();
+    const x = r.left, y = r.top, alvo = document.elementFromPoint(x, y);
+    if (alvo) {
+      const o = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, pointerType: 'mouse', isPrimary: true };
+      alvo.dispatchEvent(new PointerEvent('pointerdown', o));
+      alvo.dispatchEvent(new PointerEvent('pointerup', o));
+      alvo.dispatchEvent(new MouseEvent('click', o));
+    }
+    return { x, y, alvo: alvo ? alvo.dataset?.peca || alvo.className || alvo.tagName : null };
+  }
 
   // aparelho mínimo de teste (sem glb): só o plano da tela
   async function planoDaTela(tela) {

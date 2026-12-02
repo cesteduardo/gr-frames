@@ -6789,3 +6789,317 @@ button.itog:focus-visible {
   align-items: center;
   justify-content: center;
 }
+
+/* sistema do iPhone (src/sistema/iphone.js, só com ?motor=3d): o iPhone do motor
+   funciona como iPhone. Tudo aqui vale só com a classe .sis-iphone no aparelho,
+   que o sistema põe e tira; sem o motor, nada muda. */
+.iphone.sis-iphone {
+  --sis-mola: cubic-bezier(0.32, 0.72, 0, 1);
+}
+/* barra do Safari encolhida (iOS 26): a pílula pequena com o domínio flutua sobre
+   o site, logo acima da barrinha; o site ganha a tela até embaixo */
+.iphone.sis-iphone .ios-safari.compacta {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 15px;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  background: none;
+  pointer-events: none;
+}
+.iphone.sis-iphone .ios-safari.compacta .circ,
+.iphone.sis-iphone .ios-safari.compacta .ico-btn {
+  display: none;
+}
+.dev.sis-iphone .ios-safari.compacta .ios-pill {
+  flex: none;
+  height: 26px;
+  border-radius: 13px;
+  padding: 0 13px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.dev.sis-iphone .ios-safari.compacta .addr {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+/* barrinha de baixo: agarra para cima (a área de toque passa da barrinha) */
+.iphone.sis-iphone .ios-home {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.iphone.sis-iphone .ios-home::before {
+  content: "";
+  position: absolute;
+  inset: -8px -40px -8px;
+}
+/* com a pílula encolhida logo acima, a área de toque não sobe até ela */
+.iphone.sis-iphone .ios-safari.compacta ~ .ios-home::before {
+  top: -2px;
+}
+.iphone.sis-iphone.sis-arrastando .ios-home {
+  cursor: grabbing;
+}
+.iphone.sis-iphone.sis-em-inicio .scr-in {
+  visibility: hidden;
+}
+/* o site encolhendo vai sem a barra de status (ela é do sistema e fica na tela) */
+.iphone.sis-iphone.sis-arrastando .scr-in .ios-status > * {
+  visibility: hidden;
+}
+/* tela de início: papel de parede na cor do aparelho e o site como ícone */
+.sis-inicio {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+  font-family: var(--sys);
+  background:
+    radial-gradient(75% 45% at 22% 12%, color-mix(in srgb, var(--b2, #c9ced4) 45%, transparent), transparent 72%),
+    radial-gradient(70% 45% at 88% 78%, color-mix(in srgb, var(--b1, #7a828c) 55%, transparent), transparent 72%),
+    linear-gradient(170deg, color-mix(in srgb, var(--b2, #c9ced4) 58%, #20232a) 0%, color-mix(in srgb, var(--b1, #7a828c) 42%, #0f1115) 58%, color-mix(in srgb, var(--b3, #9aa3ad) 26%, #050607) 100%);
+}
+.sis-inicio[hidden] {
+  display: none;
+}
+.sis-status {
+  flex: none;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 36px 0 50px;
+}
+.sis-grade {
+  display: grid;
+  grid-template-columns: repeat(4, 64px);
+  justify-content: space-between;
+  padding: 14px 27px 0;
+}
+.sis-inicio .app-site {
+  all: unset;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 64px;
+  cursor: pointer;
+}
+.sis-icone {
+  width: 64px;
+  height: 64px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  color: var(--ic-fg, #000);
+  background: var(--ic-bg, #fff) center / cover no-repeat;
+  font: 600 30px/1 var(--sys);
+  box-shadow:
+    0 1px 3px #00000033,
+    inset 0 0 0 0.5px #0000001a;
+}
+.sis-icone.com-imagem {
+  color: transparent;
+  background-color: #fff;
+}
+.sis-nome {
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 12px/1.2 var(--sys);
+  text-shadow: 0 1px 2px #00000059;
+}
+.sis-busca {
+  margin: auto auto 34px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 15px;
+  font: 600 14px var(--sys);
+  background: #ffffff38;
+  backdrop-filter: blur(12px) saturate(1.6);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  box-shadow: inset 0 0 0 0.5px #ffffff66;
+}
+.sis-busca svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+/* botões do aro: áreas de toque no lugar em que o modelo os mostra */
+.sis-botoes {
+  position: absolute;
+  left: 80px;
+  top: 80px;
+  width: 446.7px;
+  height: 911.48px;
+  pointer-events: none;
+}
+.sis-botao {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 9px;
+}
+.iphone.motor-girando .sis-botoes,
+.iphone.sis-iphone:not(.motor3d) .sis-botoes {
+  display: none;
+}
+/* aviso de volume: a pílula de vidro sai da borda, na altura dos botões */
+.sis-volume {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  z-index: 40;
+  width: 12px;
+  height: 132px;
+  margin-top: -66px;
+  border-radius: 6px;
+  overflow: hidden;
+  pointer-events: none;
+  background: #1e1e2061;
+  backdrop-filter: blur(16px) saturate(1.8);
+  -webkit-backdrop-filter: blur(16px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 0.5px #ffffff4d,
+    0 4px 14px #00000033;
+  opacity: 0;
+  transform: translateX(-8px) scaleX(0.6);
+  transform-origin: left center;
+  transition:
+    opacity 0.2s,
+    transform 0.36s var(--sis-mola);
+}
+.sis-volume.direita {
+  left: auto;
+  right: 7px;
+  transform: translateX(8px) scaleX(0.6);
+  transform-origin: right center;
+}
+.sis-volume.aberto {
+  opacity: 1;
+  transform: none;
+}
+.sis-nivel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--nivel, 0.5) * 100%);
+  background: #fff;
+  transition: height 0.18s;
+}
+/* Ilha Dinâmica: alarga para o carregamento e para o aviso do botão de ação */
+.iphone.sis-iphone .ip-island {
+  transition:
+    width 0.42s var(--sis-mola),
+    margin-left 0.42s var(--sis-mola);
+}
+.iphone.sis-iphone .ip-island.carregando {
+  width: 112px;
+  margin-left: -56px;
+}
+.iphone.sis-iphone .ip-island.avisando {
+  width: 176px;
+  margin-left: -88px;
+}
+.sis-gira {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  margin-top: -7.5px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.ip-island.carregando .sis-gira {
+  opacity: 1;
+  animation: sis-gira 0.8s steps(8) infinite;
+}
+.ip-island.avisando .sis-gira {
+  opacity: 0;
+}
+.sis-gira i {
+  position: absolute;
+  left: 6.5px;
+  top: 0;
+  width: 2px;
+  height: 4.5px;
+  border-radius: 1px;
+  background: #fff;
+  transform-origin: 1px 7.5px;
+}
+.sis-gira i:nth-child(1) { opacity: 1; }
+/* o raio mais claro vai na frente (horário) e o rastro apaga atrás dele */
+.sis-gira i:nth-child(2) { transform: rotate(45deg); opacity: 0.18; }
+.sis-gira i:nth-child(3) { transform: rotate(90deg); opacity: 0.25; }
+.sis-gira i:nth-child(4) { transform: rotate(135deg); opacity: 0.34; }
+.sis-gira i:nth-child(5) { transform: rotate(180deg); opacity: 0.47; }
+.sis-gira i:nth-child(6) { transform: rotate(225deg); opacity: 0.6; }
+.sis-gira i:nth-child(7) { transform: rotate(270deg); opacity: 0.73; }
+.sis-gira i:nth-child(8) { transform: rotate(315deg); opacity: 0.86; }
+@keyframes sis-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sis-aviso {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 40px 0 14px;
+  color: #fff;
+  font: 600 14px var(--sys);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.ip-island.avisando .sis-aviso {
+  opacity: 1;
+  transition-delay: 0.14s;
+}
+.sis-aviso.mudo {
+  color: #ff453a;
+}
+.sis-aviso svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* lateral: a tela apagada; um toque nela acende (como no iPhone) */
+.scr-off.sis-off {
+  pointer-events: auto;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .iphone.sis-iphone .ip-island,
+  .sis-volume,
+  .sis-nivel,
+  .sis-aviso {
+    transition: none;
+  }
+  .ip-island.carregando .sis-gira {
+    animation: none;
+  }
+}

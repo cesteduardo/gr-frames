@@ -30,6 +30,8 @@ async function page(opts = {}) {
 // SO=trecho: roda só os testes cujo nome tem o trecho (ex.: SO=motor npm test)
 async function test(name, fn) {
   if (process.env.SO && !name.includes(process.env.SO)) return;
+  // COMECA=trecho: só os que começam com o trecho (ex.: COMECA="iPhone:")
+  if (process.env.COMECA && !name.startsWith(process.env.COMECA)) return;
   const t0 = Date.now();
   try { await fn(); results.push([true, name, Date.now() - t0]); console.log(`  ✓ ${name}`); }
   catch (e) { results.push([false, name, Date.now() - t0, e.message]); console.log(`  ✗ ${name}\n      ${e.message.split('\n')[0]}`); }
@@ -633,6 +635,138 @@ await test('motor: tecla A no iPhone parado não congela de novo', async () => {
     ok(r[0] && r[1] === 'escuro' && !r[2] && r[3] && r[4] === 'escuro', 'A congelou de novo ou não marcou o tema: ' + JSON.stringify(r));
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
+});
+// iPhone no motor (3.0) funciona como iPhone (src/sistema/iphone.js). Seletores reais
+// do template: a barra do Safari é .ios-safari, a de status .ios-status, a barrinha
+// de baixo .ios-home e a ilha .ip-island (Ruling D: vale o comportamento)
+const motorAmostra = async (opts) => {
+  const q = await page(opts);
+  await q.goto(BASE + '?motor=3d');
+  await q.waitForSelector('.dev img.motor-parado[data-cor]:not([hidden])', { timeout: 30000 });
+  await q.evaluate(() => openSample());
+  await q.waitForFunction(() => { const f = document.querySelector('.dev iframe'); try { return /__site__/.test(f.contentWindow.location.href) && f.contentDocument.readyState === 'complete' && f.style.opacity !== '0'; } catch { return false; } }, null, { timeout: 15000 });
+  await q.waitForTimeout(500);
+  return q;
+};
+const rolarSite = (q, y) => q.evaluate((y) => document.querySelector('.dev iframe').contentWindow.scrollTo(0, y), y);
+const alturaSafari = (q) => q.evaluate(() => document.querySelector('.dev .ios-safari').getBoundingClientRect().height);
+await test('iPhone: barra encolhe ao rolar', async () => {
+  const srv2 = await serve(SITE, 4804);
+  const q = await motorAmostra();
+  try {
+    const h0 = await alturaSafari(q);
+    await rolarSite(q, 400); await q.waitForTimeout(500);
+    const h1 = await alturaSafari(q);
+    const dominio = await q.evaluate(() => { const a = document.querySelector('.dev .ios-safari .addr'); return a.offsetWidth > 0 && getComputedStyle(a).visibility !== 'hidden' ? a.value : null; });
+    console.log(`      Safari: ${h0.toFixed(1)} px, encolhida ${h1.toFixed(1)} px, mostra "${dominio}"`);
+    ok(h1 <= h0 * 0.4, `rolando 400 px a barra ficou com ${h1} px (devia ≤ 40% de ${h0})`);
+    ok(/auroracafe/.test(dominio || ''), 'encolhida, a barra devia mostrar o domínio: ' + dominio);
+    await rolarSite(q, 350); await q.waitForTimeout(500);
+    const h2 = await alturaSafari(q);
+    ok(Math.abs(h2 - h0) <= 1, `subindo 50 px a barra ficou com ${h2} px (devia voltar a ${h0})`);
+    // site de outro domínio: sem o scroll do site, a barra fica como está, sem erro
+    await q.fill('#urlInput', 'http://127.0.0.1:4804/'); await q.press('#urlInput', 'Enter');
+    await q.waitForFunction(() => { const f = document.querySelector('.dev iframe'); return f.dataset.ext?.startsWith('http://127.0.0.1:4804') && f.style.opacity !== '0'; }, null, { timeout: 10000 });
+    await q.waitForTimeout(800);
+    const r = await q.locator('.dev iframe').boundingBox();
+    await q.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    for (let i = 0; i < 6; i++) { await q.mouse.wheel(0, 150); await q.waitForTimeout(40); }
+    await q.waitForTimeout(500);
+    const h3 = await alturaSafari(q);
+    ok(Math.abs(h3 - h0) <= 1, `outro domínio: a barra devia ficar fixa (${h3} × ${h0})`);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); srv2.close(); }
+});
+await test('iPhone: toque no relógio sobe ao topo', async () => {
+  const q = await motorAmostra();
+  try {
+    await rolarSite(q, 99999); await q.waitForTimeout(400); // o fim da página: a volta mais longa
+    const y0 = await q.evaluate(() => document.querySelector('.dev iframe').contentWindow.scrollY);
+    ok(y0 > 500, 'o site não rolou para baixo');
+    await q.click('.dev .ios-status');
+    const t0 = Date.now();
+    let y;
+    while (Date.now() - t0 < 800) { y = await q.evaluate(() => document.querySelector('.dev iframe').contentWindow.scrollY); if (y === 0) break; await q.waitForTimeout(30); }
+    console.log(`      de ${y0} px ao topo em ${Date.now() - t0} ms`);
+    ok(y === 0, `em 800 ms o site ficou em ${y}`);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+const naTela = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; })()`;
+await test('iPhone: barrinha vai para a tela de início', async () => {
+  const q = await motorAmostra();
+  try {
+    await rolarSite(q, 600); await q.waitForTimeout(500);
+    const y0 = await q.evaluate(() => document.querySelector('.dev iframe').contentWindow.scrollY);
+    const b = await q.locator('.dev .ios-home').boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await q.mouse.move(x, y); await q.mouse.down();
+    for (let i = 1; i <= 12; i++) { await q.mouse.move(x, y - i * 10); await q.waitForTimeout(16); }
+    await q.mouse.up(); await q.waitForTimeout(700);
+    const r = await q.evaluate(`[${naTela('.dev .sis-inicio')}, ${naTela('.dev iframe')}, ${naTela('.dev .sis-inicio .app-site')}]`);
+    ok(r[0] && !r[1] && r[2], 'arrastar 120 px para cima: tela de início, sem o site: ' + JSON.stringify(r));
+    await q.click('.dev .sis-inicio .app-site'); await q.waitForTimeout(700);
+    const v = await q.evaluate(`[${naTela('.dev .sis-inicio')}, ${naTela('.dev iframe')}, document.querySelector('.dev iframe').contentWindow.scrollY, document.querySelector('.dev .scr-in').style.cssText]`);
+    ok(!v[0] && v[1] && v[2] === y0 && !/scale|translate/.test(v[3]), `tocar no ícone devia voltar ao site em ${y0}: ` + JSON.stringify(v));
+    // arrastar pouco não sai do site
+    await q.mouse.move(x, y); await q.mouse.down(); await q.mouse.move(x, y - 15, { steps: 3 }); await q.mouse.up(); await q.waitForTimeout(600);
+    ok(await q.evaluate(`!${naTela('.dev .sis-inicio')} && ${naTela('.dev iframe')}`), 'arrastar 15 px não devia ir para a tela de início');
+    await noLeftovers(q);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('iPhone: botões do lado', async () => {
+  const q = await motorAmostra();
+  try {
+    const vis = () => q.evaluate(naTela('.dev .sis-volume'));
+    const up = await q.evaluate(() => window.grfMotor.clicar?.('volume+'));
+    ok(up?.alvo === 'volume+', 'o clique em volume+ no modelo não achou o botão: ' + JSON.stringify(up));
+    await q.waitForTimeout(150);
+    ok(await vis(), 'volume+: o aviso de volume não apareceu');
+    await q.waitForTimeout(1050);
+    ok(await vis(), 'o aviso de volume sumiu antes de 1,5 s');
+    await q.waitForTimeout(1000);
+    ok(!(await vis()), 'o aviso de volume não sumiu depois de 1,5 s');
+    const dn = await q.evaluate(() => window.grfMotor.clicar('volume-'));
+    ok(dn?.alvo === 'volume-' && dn.y > up.y, 'volume- abaixo do volume+: ' + JSON.stringify([up, dn]));
+    const lat = await q.evaluate(() => window.grfMotor.clicar('lateral'));
+    const ac = await q.evaluate(() => window.grfMotor.clicar('acao'));
+    ok(lat?.alvo === 'lateral' && ac?.alvo === 'acao' && lat.x > up.x && ac.y < up.y, 'lateral à direita, ação acima do volume: ' + JSON.stringify([up, lat, ac]));
+    await q.waitForTimeout(400);
+    ok(await q.evaluate(() => { const e = document.querySelector('.dev .scr-off'); return !!e && +getComputedStyle(e).opacity > 0.9; }), 'lateral: a tela não apagou');
+    await q.mouse.click(lat.x, lat.y); await q.waitForTimeout(700);
+    ok(await q.evaluate(() => !document.querySelector('.dev .scr-off')), 'lateral de novo: a tela não acendeu');
+    await noLeftovers(q);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('iPhone: ilha mostra carregando', async () => {
+  const srv2 = await serve(SITE, 4805);
+  const q = await motorAmostra();
+  try {
+    // registra cada mudança da ilha e o load do iframe, no tempo da página
+    await q.evaluate(() => {
+      const i = document.querySelector('.dev .ip-island'), f = document.querySelector('.dev iframe'), t0 = performance.now();
+      window.__ilha = [];
+      new MutationObserver(() => window.__ilha.push([Math.round(performance.now() - t0), i.classList.contains('carregando')])).observe(i, { attributes: true, attributeFilter: ['class'] });
+      f.addEventListener('load', () => window.__ilha.push([Math.round(performance.now() - t0), 'load']));
+    });
+    ok(await q.evaluate(() => !document.querySelector('.dev .ip-island').classList.contains('carregando')), 'parado, a ilha não devia estar carregando');
+    for (const destino of ['outra página do site', 'site de outro domínio']) {
+      await q.evaluate(() => (window.__ilha.length = 0));
+      if (destino === 'outra página do site') await q.evaluate(() => nav(new URL('cardapio.html', document.querySelector('.dev iframe').contentWindow.location.href).href));
+      else { await q.fill('#urlInput', 'http://127.0.0.1:4805/'); await q.press('#urlInput', 'Enter'); }
+      await q.waitForFunction(() => window.__ilha.some((e) => e[1] === 'load'), null, { timeout: 10000 });
+      await q.waitForTimeout(300);
+      const l = await q.evaluate(() => window.__ilha.slice());
+      const iLoad = l.findIndex((e) => e[1] === 'load'), liga = l.findIndex((e) => e[1] === true), fim = l[l.length - 1];
+      console.log(`      ${destino}: ${JSON.stringify(l)}`);
+      ok(liga >= 0 && liga < iLoad, `${destino}: a ilha devia ganhar .carregando antes do load: ` + JSON.stringify(l));
+      ok(fim[1] === false || (fim[1] === 'load' && l.slice(0, iLoad).reverse().find((e) => e[1] !== 'load')?.[1] === false), `${destino}: a ilha devia parar no load: ` + JSON.stringify(l));
+      ok(await q.evaluate(() => !document.querySelector('.dev .ip-island').classList.contains('carregando')), `${destino}: ficou carregando depois do load`);
+    }
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); srv2.close(); }
 });
 await test('sem erros no console durante tudo', async () => { ok(!p.errors.length, p.errors.slice(0, 5).join(' | ')); });
 

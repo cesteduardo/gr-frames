@@ -11,6 +11,12 @@
 //   clara (Object_8, material "material"): tudo isso cai dentro do recorte.
 //   corpo: "Anodized_aluminum" (aro e traseira), faixas de antena "Plastic_antena",
 //   borda preta "Display_Frame".
+//   botões: o GLB não tem nó à parte para eles; são parte da malha do aro (nó
+//   Object_4, malha Object_0, "Anodized_aluminum"). As caixas de PECAS foram
+//   medidas nos vértices dessa malha que saem da face do aro (|x| > 0,03595 m),
+//   no espaço da cena do GLB (tools/.tmp/botoes.mjs): de frente, o lado +x fica à
+//   esquerda (ação, volume + e volume −) e o -x à direita (lateral). O Controle da
+//   Câmera é rente ao aro e não sai da face, então não entra.
 // Sem three.js aqui: este arquivo também roda no Node (gerador das molduras).
 
 // cores do acabamento: as mesmas de DEVICES.iphone (swatch), em src/app.js
@@ -34,6 +40,14 @@ export const antenna = (hex) => {
 // metal e rugosidade da antena: os do gerar-iphone.mjs
 export const ANTENA = { metalness: 0.85, roughness: 0.55 };
 
+// botões do aro: caixa [mín, máx] em metros, espaço da cena do GLB (ver acima)
+export const PECAS = {
+  acao: { caixa: [[0.03595, 0.03742, -0.00135], [0.03655, 0.04407, 0.00145]] },
+  'volume+': { caixa: [[0.03595, 0.02114, -0.00135], [0.03655, 0.03204, 0.00145]] },
+  'volume-': { caixa: [[0.03595, 0.00696, -0.00135], [0.03655, 0.01784, 0.00145]] },
+  lateral: { caixa: [[-0.03655, 0.01059, -0.00135], [-0.03595, 0.0286, 0.00145]] },
+};
+
 export const IPHONE = {
   id: 'iphone',
   glb: 'modelos/iphone-17-pro.glb', // relativo ao motor (assets/)
@@ -48,6 +62,7 @@ export const IPHONE = {
   // a caixa do modelo (com a folga do render.ts) ocupa o host inteiro, como a
   // foto de 1339 × 2724 esticada em 446,7 × 911,48 px pelo CSS da .ip-photo
   esticar: true,
+  pecas: PECAS,
   cores: Object.keys(CORES),
   materiais(fin) {
     const hex = CORES[fin] || CORES.Silver;

@@ -26,7 +26,7 @@ const INCLINA = 9;
 const CANTOS = ['tl', 'tr', 'br', 'bl'];
 
 // posição (left, top) de el no espaço de ate, somando as caixas no caminho
-function posicao(el, ate) {
+export function posicao(el, ate) {
   let x = 0, y = 0;
   for (let e = el; e && e !== ate; e = e.parentElement) {
     const s = getComputedStyle(e);
