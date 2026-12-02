@@ -7212,7 +7212,8 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           topo: (u) => sisDev === u?.el && !!sisOff?.topo(),
           // a cópia do aparelho na apresentação sai sem o sistema (tela de início,
           // barra encolhida, ilha carregando): o site à mostra
-          limparClone: (el) => m.limparCloneIphone(el),
+          // e sem a alça da tampa do MacBook (só serve para arrastar no app)
+          limparClone: (el) => (el?.querySelectorAll(".motor-alca").forEach((x) => x.remove()), m.limparCloneIphone(el)),
           tema: (e) => palco.tema(e),
           esperar: () => palco.esperar(),
           // o giro vai pelo motor: iPhone de agora com a imagem (ou a canvas) do motor

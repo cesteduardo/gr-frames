@@ -881,7 +881,7 @@ const amostrarTampa = (q, { clicar = null, ms = 2500 } = {}) => q.evaluate(async
   while (performance.now() - t0 < ms) {
     await new Promise((r) => requestAnimationFrame(r));
     const s = document.querySelector('.dev .mb-screen'), c = document.querySelector('.dev canvas.motor'), i = document.querySelector('.dev img.motor-parado');
-    quadros.push({ t: Math.round(performance.now() - t0), m: !!s && /matrix3d/.test(s.style.transform), canvas: !!c && !c.hidden, des: !!window.grfMotor?.desenhando, lid: window.grfMotor?.lid ?? null, img: !!i && !i.hidden });
+    quadros.push({ t: Math.round(performance.now() - t0), m: !!s && /matrix3d/.test(s.style.transform), v: !!s && s.style.visibility === 'hidden', canvas: !!c && !c.hidden, des: !!window.grfMotor?.desenhando, lid: window.grfMotor?.lid ?? null, img: !!i && !i.hidden });
   }
   return quadros;
 }, { clicar, ms });
@@ -935,8 +935,11 @@ await test('MacBook: tampa abre ao entrar', async () => {
     console.log(`      abrindo: ${mov.length} quadros em ${dur} ms, de ${mov[0].lid.toFixed(3)} a ${mov.at(-1).lid.toFixed(3)}, 1º quadro em movimento ${t0} ms depois do clique`);
     ok(mov.every((f, i) => !i || f.lid >= mov[i - 1].lid - 1e-9), 'a tampa voltou no meio da abertura: ' + resumo);
     ok(dur >= 500 && dur <= 900, `abertura de ${dur} ms (devia ser ~700): ` + resumo);
+    // quase fechada (começo lento da abertura), a tela do HTML não fica por cima da base
+    const cedo = a.filter((f) => f.des && f.lid > 0 && f.lid < 0.05);
+    ok(cedo.length >= 2 && cedo.every((f) => f.v), 'com a tampa abaixo de 0,05 a .mb-screen devia estar escondida: ' + JSON.stringify(cedo.map((f) => [f.t, +f.lid.toFixed(3), f.v])));
     const meio = a.filter((f) => f.t >= t0 + 300 && f.t <= t0 + 400);
-    ok(meio.length && meio.every((f) => f.m && f.canvas && f.des && !f.img), 'no meio (~350 ms) a tela não estava presa com a canvas viva: ' + JSON.stringify(meio));
+    ok(meio.length && meio.every((f) => f.m && !f.v && f.canvas && f.des && !f.img), 'no meio (~350 ms) a tela não estava presa com a canvas viva: ' + JSON.stringify(meio));
     await tampaParada(q, 1);
     const f = await frameFits(q);
     ok(f.iw === f.vp && Math.abs(f.fw - f.vw) <= 1, 'aberta, o site não ocupa a tela certa: ' + JSON.stringify(f));
@@ -1000,6 +1003,14 @@ await test('MacBook: arrastar a tampa', async () => {
     semSobras(await sobrasDaTampa(q), ' (reaberta)');
     // 3) clique no site e arrasto na barra de menus não mexem na tampa
     const src = await q.evaluate(() => document.querySelector('.dev img.motor-parado').src);
+    // um clique na alça (sem arrastar) não acorda a canvas, nem por um instante
+    // (cada vez que ela acorda, o atributo hidden muda)
+    const al = await (await q.$('.dev .motor-alca')).boundingBox();
+    await q.evaluate(() => { const c = document.querySelector('.dev canvas.motor'); window.__acordou = 0; new MutationObserver((l) => (window.__acordou += l.length)).observe(c, { attributes: true, attributeFilter: ['hidden'] }); });
+    await q.mouse.click(al.x + al.width / 2, al.y + al.height / 2);
+    await q.waitForTimeout(300);
+    const w1 = await q.evaluate(() => [window.__acordou, window.grfMotor.desenhando, document.querySelector('.dev canvas.motor').hidden]);
+    ok(!w1[0] && !w1[1] && w1[2], 'um clique na alça acordou a canvas: ' + JSON.stringify(w1));
     const fr = await (await q.$('.dev iframe')).boundingBox();
     await q.mouse.click(fr.x + fr.width / 2, fr.y + fr.height / 2);
     const mm = await (await q.$('.dev .mac-menu')).boundingBox();
@@ -1088,6 +1099,61 @@ await test('MacBook: reduced motion', async () => {
     const min = Math.min(...g.map((x) => x.lid ?? 1));
     ok(min >= 0.35 - 1e-6, 'com reduced motion, soltar abaixo de 0,35 fechou a tampa animada: mínimo ' + min);
     semSobras(await sobrasDaTampa(q), ' (reduced motion)');
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('MacBook: exportar com a tampa baixada', async () => {
+  const q = await motorMac();
+  try {
+    await q.evaluate(() => openSample());
+    await q.waitForFunction(() => { const f = document.querySelector('.dev iframe'); try { return /__site__/.test(f.contentWindow.location.href) && f.contentDocument.readyState === 'complete' && f.style.opacity !== '0'; } catch { return false; } }, null, { timeout: 15000 });
+    await tampaParada(q, 1);
+    // a tampa parada em ~0,6
+    const b = await (await q.$('.dev .motor-alca')).boundingBox();
+    const x = b.x + b.width / 2;
+    let y = b.y + b.height / 2, lid = 1;
+    await q.mouse.move(x, y); await q.mouse.down();
+    for (let i = 0; i < 300 && lid > 0.6; i++) { y += 2; await q.mouse.move(x, y); await umQuadro(q); lid = await q.evaluate(() => window.grfMotor.lid); }
+    await q.mouse.up();
+    await tampaParada(q, lid);
+    // PNG (renderDevice): sai, e o vão da tela não sai vazio (o site está nele)
+    const png = await download(q, () => q.click('#sidePng'));
+    ok(png.endsWith('.png') && fs.statSync(png).size > 50000, 'PNG pequeno ou ausente');
+    const lidPng = await q.evaluate(() => +document.querySelector('.dev img.motor-parado').dataset.lid);
+    ok(Math.abs(lidPng - lid) < 0.01, `a imagem parada usada no PNG não é a da tampa baixada: ${lidPng} (solta em ${lid})`);
+    const r = await page({ viewport: { width: 800, height: 600 } });
+    try {
+      await r.goto('file://' + png);
+      const px = await r.evaluate(async () => {
+        const i = document.querySelector('img');
+        await i.decode();
+        const W = i.naturalWidth, H = i.naturalHeight, k = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
+        k.drawImage(i, 0, 0);
+        // na tampa a 0,6 a tela vai de ~25% a ~85% da altura: uma grade no meio dela
+        let cheios = 0, n = 0;
+        const cores = new Set();
+        for (let gy = 0.4; gy <= 0.7; gy += 0.05) for (let gx = 0.3; gx <= 0.7; gx += 0.05) {
+          const d = k.getImageData(Math.round(W * gx), Math.round(H * gy), 1, 1).data;
+          n++;
+          if (d[3] > 200) cheios++;
+          cores.add(d.slice(0, 3).join(','));
+        }
+        return { cheios, n, cores: cores.size, tam: [W, H] };
+      });
+      console.log(`      PNG com a tampa em ${lid.toFixed(3)}: ${JSON.stringify(px)}`);
+      ok(px.cheios === px.n && px.cores > 1, 'o PNG saiu vazio no lugar da tela: ' + JSON.stringify(px));
+    } finally { await r.context().close(); }
+    // apresentação (buildPackage): sai, com a imagem da tampa baixada e sem a alça
+    const f = await download(q, () => q.evaluate(() => { buildPackage(); }));
+    const t = await page({ viewport: { width: 1000, height: 900 } });
+    try {
+      await t.goto('file://' + f); await t.waitForTimeout(1500);
+      const v = await t.evaluate(() => { const i = document.querySelector('img.motor-parado'); return { alca: document.querySelectorAll('.motor-alca').length, lid: i ? +i.dataset.lid : null, w: i?.naturalWidth || 0 }; });
+      console.log(`      pacote: ${JSON.stringify(v)}`);
+      ok(!v.alca, 'o pacote levou a alça da tampa: ' + JSON.stringify(v));
+      ok(v.w > 0 && Math.abs(v.lid - lid) < 0.01, 'o pacote não levou a imagem da tampa baixada: ' + JSON.stringify(v));
+      ok(!t.errors.length, t.errors.join(' | '));
+    } finally { await t.context().close(); }
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });

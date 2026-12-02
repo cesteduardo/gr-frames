@@ -771,14 +771,16 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     },
     // margem da canvas em volta do host (px CSS) e densidade; 0, 0 = só o host.
     // Redimensiona a canvas (ela fica em branco): desenhe antes de mostrar.
-    margem(x = 0, y = 0, densidade = dpr) {
+    // semDesenho: a canvas fica com o quadro de agora (o tamanho novo entra no
+    // próximo desenho)
+    margem(x = 0, y = 0, densidade = dpr, { semDesenho = false } = {}) {
       if (x === mx && y === my && densidade === pr) return;
       mx = x;
       my = y;
       pr = densidade;
       estilo();
       medir();
-      if (!dormindo && !anim) desenhar();
+      if (!dormindo && !anim && !semDesenho) desenhar();
     },
     dormir() {
       parar();

@@ -181,5 +181,370 @@
       "nota": "o clique em si (o app monta o MacBook de CSS, código da 2.6) já leva ~31 ms no Firefox; o motor acrescenta o quadro seguinte"
     },
     "nota": "a 1ª das 5 vezes é sempre mais lenta (110 a 160 ms): a 1ª vez do MacBook na tela depois de preparado. Antes da memória de modelos, a troca iPhone -> MacBook levava ~430 ms (ler o GLB e compilar a cada vez)"
+  },
+  "rodada_de_correcao_1": {
+    "data": "2026-12-02",
+    "codigo": "fim da tampa sem desenho a 2x repetido (só o congelamento redimensiona, desenha e lê), .mb-screen escondida com lid < 0,05 ou tela projetada < 4 px, arrasto só depois de 4 px, trocar sem abrir não cancela a abertura pendente, .motor-alca fora do pacote; fixarTela lê o tamanho da tela do quadro do aparelho em vez de offsetWidth",
+    "maquina": "a mesma; a VM (qemu) seguiu rodando com 250 a 380% de CPU, load 4 a 15 durante as medições",
+    "quadro_do_fim": {
+      "ferramenta": "tools/latencia-mac.mjs: quadroDoFim = o maior quadro entre o último quadro em movimento e fim + 100 ms",
+      "chromium_headless_AB_mesma_carga": {
+        "nota": "build antigo (c7a5806) e novo alternados, 5 vezes cada, load 4,5 a 7,2",
+        "antes": [
+          83,
+          117,
+          83,
+          133
+        ],
+        "depois": [
+          150,
+          233,
+          150,
+          117
+        ],
+        "variante_desenho_no_quadro_seguinte": [
+          150,
+          117
+        ]
+      },
+      "chromium_headless": {
+        "antes": {
+          "carga": "load ~5",
+          "mediana": {
+            "clique": 23.7,
+            "canvas": 43,
+            "movimento": 43,
+            "matrix3d": 43,
+            "fim": 932,
+            "quadroDoFim": 83
+          },
+          "quadroDoFim": [
+            100,
+            67,
+            83,
+            83,
+            67
+          ],
+          "parteDoMotor": [
+            67,
+            16,
+            19,
+            14,
+            22
+          ],
+          "clique": [
+            38.6,
+            21.8,
+            23.7,
+            21.6,
+            33.7
+          ]
+        },
+        "depois": {
+          "carga": "load ~6",
+          "mediana": {
+            "clique": 27.5,
+            "canvas": 50,
+            "movimento": 50,
+            "matrix3d": 207,
+            "fim": 1070,
+            "quadroDoFim": 133
+          },
+          "quadroDoFim": [
+            150,
+            100,
+            133,
+            150,
+            133
+          ],
+          "parteDoMotor": [
+            99,
+            24,
+            25,
+            18,
+            17
+          ],
+          "clique": [
+            61.3,
+            26,
+            33.3,
+            27.5,
+            22.3
+          ]
+        }
+      },
+      "firefox_janela": {
+        "antes": {
+          "carga": "load ~5",
+          "mediana": {
+            "clique": 32,
+            "canvas": 49,
+            "movimento": 49,
+            "matrix3d": 49,
+            "fim": 1499,
+            "quadroDoFim": 516
+          },
+          "quadroDoFim": [
+            133,
+            733,
+            200,
+            516,
+            533
+          ],
+          "parteDoMotor": [
+            52,
+            22,
+            17,
+            14,
+            15
+          ],
+          "clique": [
+            35,
+            35,
+            32,
+            30,
+            30
+          ]
+        },
+        "depois": {
+          "carga": "load 11 a 15",
+          "mediana": {
+            "clique": 44,
+            "canvas": 73,
+            "movimento": 73,
+            "matrix3d": 234,
+            "fim": 1493,
+            "quadroDoFim": 634
+          },
+          "quadroDoFim": [
+            267,
+            717,
+            634,
+            551,
+            651
+          ],
+          "parteDoMotor": [
+            66,
+            29,
+            22,
+            21,
+            25
+          ],
+          "clique": [
+            45,
+            44,
+            37,
+            35,
+            59
+          ]
+        }
+      },
+      "conclusao": "não melhorou: o custo do fim é o próprio congelamento (redimensionar para 3844 x 2432, desenhar e ler da placa de forma síncrona: 25 a 65 ms de desenho no Chromium, 90 a 580 ms de leitura com drawImage no Firefox). Antes esse custo se dividia em dois quadros; agora fica num só"
+    },
+    "clique_ate_o_movimento": {
+      "limite": "parte do motor (movimento - clique) <= 20 ms",
+      "chromium_headless": {
+        "carga": "load ~6",
+        "mediana": {
+          "clique": 27.5,
+          "canvas": 50,
+          "movimento": 50,
+          "matrix3d": 207,
+          "fim": 1070,
+          "quadroDoFim": 133
+        },
+        "quadroDoFim": [
+          150,
+          100,
+          133,
+          150,
+          133
+        ],
+        "parteDoMotor": [
+          99,
+          24,
+          25,
+          18,
+          17
+        ],
+        "clique": [
+          61.3,
+          26,
+          33.3,
+          27.5,
+          22.3
+        ]
+      },
+      "firefox_janela": [
+        {
+          "carga": "load 11 a 15",
+          "mediana": {
+            "clique": 44,
+            "canvas": 73,
+            "movimento": 73,
+            "matrix3d": 234,
+            "fim": 1493,
+            "quadroDoFim": 634
+          },
+          "quadroDoFim": [
+            267,
+            717,
+            634,
+            551,
+            651
+          ],
+          "parteDoMotor": [
+            66,
+            29,
+            22,
+            21,
+            25
+          ],
+          "clique": [
+            45,
+            44,
+            37,
+            35,
+            59
+          ]
+        },
+        {
+          "carga": "load ~4 a 6",
+          "mediana": {
+            "clique": 44,
+            "canvas": 72,
+            "movimento": 72,
+            "matrix3d": 442,
+            "fim": 0,
+            "quadroDoFim": null
+          },
+          "quadroDoFim": [
+            null,
+            683,
+            367,
+            null,
+            null
+          ],
+          "parteDoMotor": [
+            59,
+            23,
+            27,
+            23,
+            25
+          ],
+          "clique": [
+            38,
+            33,
+            44,
+            56,
+            47
+          ]
+        }
+      ],
+      "perfil_firefox": "marcas de performance (5 vezes, load ~11): do fim do clique do app ao 1º quadro desenhado 3 a 13 ms (a 1ª vez 70); o trabalho do motor depois do clique é ~3 ms de comecarTampa e 4 a 11 ms de desenho; o resto é esperar o quadro seguinte",
+      "nota": "matrix3d (1º quadro com a tela visível) passou de ~45 para ~200 ms: de propósito, a .mb-screen fica escondida enquanto a tampa está quase fechada"
+    },
+    "rolagem_com_o_iphone": {
+      "ferramenta": "tools/rolagem.mjs \"http://localhost:4860/?mac=3d\" (iPhone escolhido; o MacBook se prepara no ocioso, ~1,8 s depois de carregar)",
+      "firefox_janela_no_samsung": {
+        "execucoes": [
+          {
+            "longos": 0,
+            "max": 34,
+            "rolou": 1774
+          },
+          {
+            "longos": 2,
+            "max": 133,
+            "rolou": 1774
+          },
+          {
+            "longos": 0,
+            "max": 17,
+            "rolou": 1774
+          },
+          {
+            "longos": 3,
+            "max": 384,
+            "rolou": 1774
+          },
+          {
+            "longos": 0,
+            "max": 33,
+            "rolou": 1774
+          }
+        ],
+        "mediana": {
+          "longos": 0,
+          "max": 34
+        }
+      },
+      "chromium_headless": "PREENCHER"
+    },
+    "firefox_janela_depois_da_hibernacao": {
+      "nota": "02/12, sessão retomada; janela no monitor Samsung (~/.local/share/gr-testes/no-samsung), firefox-1538, backend webgl2; a VM (qemu) seguia rodando, load 5 a 8",
+      "latencia_mac": {
+        "mediana": {
+          "clique": 39,
+          "canvas": 57,
+          "movimento": 57,
+          "matrix3d": 218,
+          "fim": 1013,
+          "quadroDoFim": 133
+        },
+        "quadroDoFim": [
+          166,
+          117,
+          117,
+          133,
+          167
+        ],
+        "parteDoMotor": [
+          77,
+          20,
+          18,
+          28,
+          19
+        ],
+        "clique": [
+          42,
+          33,
+          39,
+          44,
+          38
+        ]
+      },
+      "rolagem_iphone_mac3d": {
+        "ferramenta": "tools/rolagem.mjs \"http://localhost:4800/?mac=3d\" --firefox --vezes 5 (iPhone, MacBook preparado no ocioso)",
+        "execucoes": [
+          {
+            "longos": 0,
+            "max": 17
+          },
+          {
+            "longos": 0,
+            "max": 17
+          },
+          {
+            "longos": 4,
+            "max": 67
+          },
+          {
+            "longos": 0,
+            "max": 33
+          },
+          {
+            "longos": 0,
+            "max": 18
+          }
+        ],
+        "mediana": {
+          "longos": 0,
+          "max": 18
+        },
+        "passou": true
+      },
+      "conclusao": "com a VM rodando, mas carga menor, o quadro do fim no Firefox fica em 117 a 167 ms (mediana 133); a parte do motor no clique, mediana 20 ms"
+    }
   }
 }

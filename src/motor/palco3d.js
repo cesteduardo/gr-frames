@@ -34,6 +34,10 @@ export const GIRO_MS = 620;
 export const TAMPA_MS = 700;
 const FECHA_MS = 350;
 export const TAMPA_MIN = 0.35;
+// abaixo disso (abertura, ou altura da tela em px do host), a tela do HTML some
+const LID_VISIVEL = 0.05, ALTURA_MIN = 4;
+// o arrasto só começa depois de 4 px (px da página): um clique na alça não mexe
+const ARRASTO_MIN = 4;
 const reduzir = matchMedia('(prefers-reduced-motion: reduce)');
 // no meio do giro, o aparelho inclina um pouco (yaw), como quem gira na mão: mostra
 // o aro e os botões e volta de frente no fim
@@ -78,6 +82,11 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
   // modelo chegar, e o arrasto em curso
   let lid = 1, lidVisto = 1, abrirPend = false, arrasto = null;
   const parada = () => ({ ...FRENTE, lid });
+  // desenha a tampa parada (e o quadro de agora passa a ser dela)
+  const posar = () => {
+    motor.pose(parada());
+    lidVisto = lid;
+  };
   // a alça: a faixa de cima da tampa, acima da tela (fora do site e das barras)
   const alca = document.createElement('i');
   alca.className = 'motor-alca';
@@ -89,7 +98,9 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
   // parado: a imagem, se é a de agora; senão, a canvas mostra o quadro novo já
   // (sem a foto da 2.6 piscar no meio) e a imagem entra quando fica pronta.
   // O motor já está na cor, no tema e de frente (quem muda chama o motor antes).
-  function mostrar() {
+  // semDesenho: a canvas já mostra este quadro (o último de um movimento, na
+  // densidade dele); o congelamento abaixo faz o único desenho na densidade da imagem
+  function mostrar({ semDesenho = false } = {}) {
     if (!dev || !desc || !fin || giro) return;
     marcarTampa();
     if (pronta()) {
@@ -98,7 +109,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       motor.dormir();
       return;
     }
-    motor.acordar(); // um desenho só no clique
+    if (!semDesenho) motor.acordar(); // um desenho só no clique
     img.hidden = true;
     dev.classList.add('motor3d');
     // congela depois que o quadro novo foi para a tela: ler a canvas espera a placa
@@ -140,9 +151,13 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
         q[k][0] = c[k][0] + desc0[0];
         q[k][1] = c[k][1] + desc0[1];
       }
-      if (voltadoParaFrente(q)) m = quadMatrix3d(tw, th, q);
+      // a tampa quase fechada (no começo lento da abertura): a tela vira uma faixa
+      // fina por cima da base fechada; com menos de 0,05 ou menos de 4 px de altura
+      // (px do host), ela some
+      const alta = Math.min(q.bl[1] - q.tl[1], q.br[1] - q.tr[1]) >= ALTURA_MIN;
+      if (lidVisto >= LID_VISIVEL && alta && voltadoParaFrente(q)) m = quadMatrix3d(tw, th, q);
     }
-    // de costas, de perfil (quadrilátero degenerado) ou sem cantos: a tela some
+    // de costas, de perfil (quadrilátero degenerado), quase fechada ou sem cantos: a tela some
     if (m === 'none') tela.style.visibility = 'hidden';
     else {
       tela.style.visibility = '';
@@ -155,10 +170,13 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     t.style.transform = t.style.transformOrigin = t.style.visibility = '';
   }
 
-  // começa a prender a tela (lê o tamanho dela uma vez, não a cada quadro)
+  // começa a prender a tela (lê o tamanho dela uma vez, não a cada quadro). Com o
+  // quadro do aparelho (MacBook), o tamanho da tela vem dele (é o da .mb-screen): ler
+  // offsetWidth no clique forçava o layout do aparelho novo (2 a 4 ms no Firefox)
   function fixarTela() {
-    tw = tela.offsetWidth;
-    th = tela.offsetHeight;
+    const qt = desc?.quadro?.tela;
+    tw = qt ? qt[2] : tela.offsetWidth;
+    th = qt ? qt[3] : tela.offsetHeight;
     tela.style.transformOrigin = '0 0';
     prenderTela();
   }
@@ -198,7 +216,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     soltarArrasto();
     motor.dormir(); // rejeita a animação; o girar() vê que não é mais o dele
     motor.margem(0, 0, dpr);
-    motor.pose(parada()); // parado é sempre de frente (a imagem parada sai daqui)
+    posar(); // parado é sempre de frente (a imagem parada sai daqui)
     if (tampa) assentarTampa();
     else soltarTela();
     sombra?.remove();
@@ -256,13 +274,17 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
   }
 
   // a tampa para na abertura lid: de volta à densidade da imagem parada, e ela assume
+  // O último quadro do movimento fica na tela (na densidade do giro): a densidade
+  // da imagem parada volta sem desenhar, e o congelamento do mostrar() (depois de um
+  // quadro) faz o único redimensionamento e desenho a 2×. Antes eram três desenhos a
+  // 2× no fim (83 ms de quadro no Chromium, ~500 ms no Firefox)
   function pararTampa() {
     giro = null;
-    // a pose parada sem desenho, e um desenho só, já na densidade da imagem parada
-    motor.acordar(parada(), { semDesenho: true });
-    motor.margem(0, 0, dpr);
+    // a pose parada ainda não desenhada (soltar com reduced motion volta a 1): desenha
+    if (lidVisto !== lid) posar();
+    motor.margem(0, 0, dpr, { semDesenho: true });
     assentarTampa();
-    mostrar();
+    mostrar({ semDesenho: true });
   }
 
   // abre a tampa (ao entrar no aparelho), de fechada; com reduced motion, já aberta
@@ -272,7 +294,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     if (reduzir.matches) {
       cancelarGiro();
       lid = 1;
-      motor.pose(parada());
+      posar();
       assentarTampa();
       return mostrar();
     }
@@ -311,28 +333,42 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     return ((e.clientY - r.top) * host.offsetHeight) / (r.height || 1);
   };
 
+  // apertar a alça só guarda o ponto; o arrasto começa (canvas viva) depois de
+  // ARRASTO_MIN px na vertical
   function pegar(e) {
     if (e.button !== 0 || arrasto || !dev || !desc?.tampa || !fin || (giro && !giro.tampa)) return;
     e.preventDefault();
-    // pega a tampa onde ela está (no meio da abertura, inclusive)
-    const l0 = giro ? lidVisto : lid;
-    vez++;
-    const emCurso = !!giro;
-    const g = emCurso ? (giro = { tampa: true }) : comecarTampa(l0);
-    // para a animação em curso (o moverTampa dela vê que não é mais o dele e desiste)
-    if (emCurso) motor.pose({ ...FRENTE, lid: l0 });
-    lid = lidVisto = l0;
-    const ys = tabelaDaTampa();
-    arrasto = { g, id: e.pointerId, ys, dy: yNoHost(e) - topoDa(ys, l0), pedido: l0, min: Math.min(TAMPA_MIN, l0), raf: 0 };
+    arrasto = { id: e.pointerId, y0: e.clientY, yh0: yNoHost(e), g: null, raf: 0 };
     alca.classList.add('pegando');
     try {
       alca.setPointerCapture(e.pointerId);
     } catch {}
   }
 
+  // começa o arrasto: pega a tampa onde ela está (no meio da abertura, inclusive)
+  function comecarArrasto(a) {
+    if (!dev || !desc?.tampa || (giro && !giro.tampa)) return false;
+    const l0 = giro ? lidVisto : lid;
+    vez++;
+    const emCurso = !!giro;
+    a.g = emCurso ? (giro = { tampa: true }) : comecarTampa(l0);
+    // para a animação em curso (o moverTampa dela vê que não é mais o dele e desiste)
+    if (emCurso) motor.pose({ ...FRENTE, lid: l0 });
+    lid = lidVisto = l0;
+    a.ys = tabelaDaTampa();
+    a.dy = a.yh0 - topoDa(a.ys, l0);
+    a.pedido = l0;
+    a.min = Math.min(TAMPA_MIN, l0);
+    return true;
+  }
+
   function arrastar(e) {
     const a = arrasto;
     if (!a || e.pointerId !== a.id) return;
+    if (!a.g) {
+      if (Math.abs(e.clientY - a.y0) < ARRASTO_MIN) return;
+      if (!comecarArrasto(a)) return soltarArrasto();
+    }
     a.pedido = aberturaNo(a.ys, yNoHost(e) - a.dy);
     a.raf ||= requestAnimationFrame(() => {
       a.raf = 0;
@@ -348,9 +384,9 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     const a = arrasto;
     if (!a || e.pointerId !== a.id) return;
     soltarArrasto();
-    if (giro !== a.g) return;
-    lid = lidVisto = Math.min(1, Math.max(a.min, a.pedido));
-    motor.pose(parada());
+    // um clique (sem arrasto), ou o arrasto foi cancelado por fora
+    if (!a.g || giro !== a.g) return;
+    lid = Math.min(1, Math.max(a.min, a.pedido));
     // abaixo do mínimo, ela fecha e abre de novo (com reduced motion, só volta a 1)
     if (a.pedido < TAMPA_MIN) {
       if (reduzir.matches) {
@@ -410,6 +446,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       // com a tela solta e a tampa aberta
       const novo = dev !== d;
       if (dev && novo) {
+        soltarArrasto();
         dev.classList.remove('motor3d', 'motor-tampa');
         soltarTela();
         alca.remove();
@@ -433,6 +470,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       cancelarGiro();
       vez++;
       abrirPend = false;
+      soltarArrasto();
       dev?.classList.remove('motor3d', 'motor-tampa');
       soltarTela();
       alca.remove();
@@ -506,7 +544,10 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       cancelarGiro();
       fin = f;
       const minha = ++trocas;
-      abrirPend = abrir && !!d.tampa;
+      // abrir fica pedido até a abertura rodar (ou ir para um aparelho sem tampa): uma
+      // remontagem do MacBook enquanto o modelo carrega (trocar sem abrir) não o apaga
+      if (!d.tampa) abrirPend = false;
+      else if (abrir) abrirPend = true;
       if (d !== desc) {
         vez++;
         desc = null;
@@ -525,7 +566,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       motor.tema(escuro);
       if (abrirPend) return void abrirTampa();
       // com tampa, parada (sem abrir): na abertura de agora
-      if (d.tampa) motor.pose(parada()), assentarTampa();
+      if (d.tampa) posar(), assentarTampa();
       mostrar();
     },
     // a cor muda direto: girando, no próximo quadro; parado, a canvas mostra a cor
