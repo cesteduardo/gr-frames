@@ -60,6 +60,11 @@ export const MACBOOK = {
   // (165, 24, 1512 × 982 no .macbook) mais a folga
   quadro: { w: 1842 + 2 * FOLGA, h: 1136 + 2 * FOLGA, tela: [165 + FOLGA, 24 + FOLGA, 1512, 982] },
   folga: FOLGA,
+  // a alça que arrasta a tampa (src/motor/palco3d.js): a faixa acima da borda de
+  // cima da tela, com `altura` px do host (a moldura de 24 px acima da tela e os 40
+  // da folga: ~6% da tampa) e `lado` px além da tela de cada lado (a tampa de CSS
+  // tem 1556 px, a tela 1512)
+  alca: { altura: 24 + FOLGA, lado: 22 },
   // a imagem parada a até 2× (3844 × 2432 px): o MacBook aparece com menos da
   // metade disso na tela; a 3× seria uma canvas de 21 milhões de pixels
   densidadeMax: 2,

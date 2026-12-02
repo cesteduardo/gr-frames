@@ -1,0 +1,185 @@
+{
+  "versao": "3.0.0-a2 (código motor-mac, Fase 2 Tarefa 2; a versão não mudou)",
+  "data": "2026-12-02",
+  "codigo": "tampa do MacBook Pro 14\" no motor (?mac=3d): abre ao entrar (lid 0 a 1, 700 ms, EASE_IO), alça arrasta o ângulo, .mb-screen presa por matrix3d; modelos ficam na memória e o MacBook é preparado num momento ocioso",
+  "maquina": "GTX 1660, Linux (CachyOS), viewport 1600x1000. ATENÇÃO: uma VM (qemu, gnome-boxes) rodava ao mesmo tempo, com 300 a 380% de CPU (load 4 a 14)",
+  "rolagem": {
+    "ferramenta": "tools/rolagem.mjs \"http://localhost:4860/?mac=3d\" --aparelho macbook (escolhe o MacBook e espera a imagem parada da tampa aberta), 4 s de roda do mouse sobre o iframe; longos = quadros > 50 ms",
+    "limite": "Firefox mediana de 5 com janela, longos <= 4 e max <= 70 ms; Chromium mediana de 3, longos <= 1",
+    "firefox": {
+      "modo": "com janela (DISPLAY=:0), firefox-1538, backend webgl2",
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 34,
+          "rolou": 996
+        },
+        {
+          "longos": 1,
+          "max": 50,
+          "rolou": 1823
+        },
+        {
+          "longos": 1,
+          "max": 3581,
+          "rolou": 1316
+        },
+        {
+          "longos": 0,
+          "max": 33,
+          "rolou": 996
+        },
+        {
+          "longos": 1,
+          "max": 50,
+          "rolou": 996
+        }
+      ],
+      "mediana": {
+        "longos": 1,
+        "max": 50
+      },
+      "passou": true,
+      "nota": "a 3ª execução teve um quadro de 3581 ms (a VM tinha acabado de subir); a mediana fica dentro do limite"
+    },
+    "chromium": {
+      "modo": "headless, GPU_ARGS=\"--use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu\", chromium-1234, backend webgl2",
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1034
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1034
+        },
+        {
+          "longos": 0,
+          "max": 50,
+          "rolou": 1034
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 17
+      },
+      "passou": true
+    }
+  },
+  "clique_ate_o_movimento": {
+    "ferramenta": "tools/latencia-mac.mjs [chromium|firefox] --vezes 5: começa no iPhone com o MacBook já preparado na memória, clica no botão do MacBook; movimento = 1º quadro desenhado com 0 < lid < 1 (tempo lido num setTimeout 0 depois do quadro); volta ao iPhone entre as vezes",
+    "limite": "mediana de 5 <= 45 ms",
+    "chromium": {
+      "vezes": [
+        {
+          "clique": 41.6,
+          "canvas": 112,
+          "movimento": 112,
+          "matrix3d": 112,
+          "fim": 955,
+          "maiorQuadro": 100
+        },
+        {
+          "clique": 28.1,
+          "canvas": 52,
+          "movimento": 52,
+          "matrix3d": 52,
+          "fim": 1013,
+          "maiorQuadro": 83
+        },
+        {
+          "clique": 24.2,
+          "canvas": 41,
+          "movimento": 41,
+          "matrix3d": 41,
+          "fim": 978,
+          "maiorQuadro": 67
+        },
+        {
+          "clique": 23.6,
+          "canvas": 41,
+          "movimento": 41,
+          "matrix3d": 41,
+          "fim": 911,
+          "maiorQuadro": 67
+        },
+        {
+          "clique": 25,
+          "canvas": 43,
+          "movimento": 43,
+          "matrix3d": 43,
+          "fim": 923,
+          "maiorQuadro": 67
+        }
+      ],
+      "mediana": {
+        "clique": 25,
+        "canvas": 43,
+        "movimento": 43,
+        "matrix3d": 43,
+        "fim": 955
+      },
+      "backend": "webgl2",
+      "headless": true,
+      "passou": true
+    },
+    "firefox": {
+      "vezes": [
+        {
+          "clique": 47,
+          "canvas": 133,
+          "movimento": 133,
+          "matrix3d": 133,
+          "fim": 1006,
+          "maiorQuadro": 117
+        },
+        {
+          "clique": 31,
+          "canvas": 53,
+          "movimento": 53,
+          "matrix3d": 53,
+          "fim": 1801,
+          "maiorQuadro": 483
+        },
+        {
+          "clique": 29,
+          "canvas": 47,
+          "movimento": 47,
+          "matrix3d": 47,
+          "fim": 1129,
+          "maiorQuadro": 151
+        },
+        {
+          "clique": 35,
+          "canvas": 50,
+          "movimento": 50,
+          "matrix3d": 50,
+          "fim": 1328,
+          "maiorQuadro": 383
+        },
+        {
+          "clique": 31,
+          "canvas": 46,
+          "movimento": 46,
+          "matrix3d": 46,
+          "fim": 1362,
+          "maiorQuadro": 350
+        }
+      ],
+      "mediana": {
+        "clique": 31,
+        "canvas": 50,
+        "movimento": 50,
+        "matrix3d": 50,
+        "fim": 1328
+      },
+      "backend": "webgl2",
+      "headless": false,
+      "passou": false,
+      "nota": "o clique em si (o app monta o MacBook de CSS, código da 2.6) já leva ~31 ms no Firefox; o motor acrescenta o quadro seguinte"
+    },
+    "nota": "a 1ª das 5 vezes é sempre mais lenta (110 a 160 ms): a 1ª vez do MacBook na tela depois de preparado. Antes da memória de modelos, a troca iPhone -> MacBook levava ~430 ms (ler o GLB e compilar a cada vez)"
+  }
+}

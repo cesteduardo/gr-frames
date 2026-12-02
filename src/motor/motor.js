@@ -287,7 +287,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   if (!placa) return null;
 
   // estado que os testes e o percurso leem; em produção, só leitura inofensiva
-  const grf = (window.grfMotor = { backend: null, desenhando: false, tema: 'claro' });
+  const grf = (window.grfMotor = { backend: null, desenhando: false, tema: 'claro', lid: 1 });
   // a última imagem congelada (a anterior é solta a cada congelamento)
   let ultimaImagem = null;
   // ganchos de teste: só com window.grfTeste === true (o runner de testes define
@@ -308,8 +308,9 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   const orto = new OrthographicCamera(), persp = new PerspectiveCamera();
   // a câmera do aparelho de agora: ortográfica, ou em perspectiva (desc.perspectiva)
   let camera = orto;
-  // perspectiva: o olho, a tela de frente (mundo) e onde ela cai no host (frações)
-  const vista = { olho: new Vector3(), tela: new Box3(), alvo: [0, 0, 1, 1] };
+  // perspectiva: o olho, a tela de frente (mundo) e onde ela cai no host (frações);
+  // a do aparelho de agora (cada montagem tem a sua)
+  let vista = { olho: new Vector3(), tela: new Box3(), alvo: [0, 0, 1, 1] };
   // fundo da tela (por baixo do site): branco no claro, preto no escuro. O
   // WebGPURenderer faz o tone mapping no quadro inteiro (toneMapped não vale),
   // então o branco vai acima de 1 para o ACES devolver 255.
@@ -317,18 +318,23 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   const telaMat = new MeshBasicMaterial();
   telaMat.color.setScalar(BRANCO);
   const atual = { ...FRENTE }; // a pose desenhada; reaproveitada a cada quadro
-  const cantosLocais = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+  let cantosLocais = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   const cantos = { tl: [0, 0], tr: [0, 0], br: [0, 0], bl: [0, 0] };
   const v = new Vector3();
-  const meia = { x: 1, y: 1, raio: 1 };
+  let meia = { x: 1, y: 1, raio: 1 };
   let renderer = null, device = null, canvas = null;
   // tampa: a do aparelho de agora (montarTampa), ou null
   let desc = null, raiz = null, telas = [], fin = null, tampa = null;
+  // modelos já montados (descritor → montagem): o modelo fica na memória e voltar a
+  // ele (iPhone ⇄ MacBook) é imediato, sem ler o GLB nem compilar de novo
+  const montagens = new Map(), preparando = new Map();
   let dormindo = true, descartado = false, recuperando = false, vez = 0;
   let w = 0, h = 0, anim = null, raf = 0;
   // margem da canvas em volta do host (px CSS), para o aparelho caber nela girando;
   // pr = densidade da canvas (parado: dpr; girando, o palco pode pedir outra)
   let mx = 0, my = 0, pr = dpr;
+  // o tamanho da canvas de agora (largura x altura @ densidade), para não refazê-la à toa
+  let tamanho = '';
   // a densidade usada: pr, até o máximo do aparelho (densidadeMax: o MacBook tem
   // um host de 1922 × 1216 px; a 3× a canvas passaria de 20 milhões de pixels)
   const densidadeUsada = () => Math.min(pr, desc?.densidadeMax || Infinity);
@@ -358,6 +364,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       return montar(gl);
     }
     renderer = r;
+    tamanho = '';
     device = p.device ?? null;
     luzDoRenderizador(r);
     r.setClearColor(0x000000, 0);
@@ -423,7 +430,6 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     w = host.clientWidth;
     h = host.clientHeight;
     if (!renderer || !w || !h) return;
-    renderer.setSize(w + 2 * mx, h + 2 * my, false);
     if (camera === persp) return medirPerspectiva();
     // ortográfica de frente, justa no aparelho, no formato do host; a margem
     // estende a vista sem mudar a escala (o aparelho fica no mesmo lugar)
@@ -480,10 +486,22 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     pivo.updateMatrixWorld(true);
   }
 
+  // a canvas só muda de tamanho (e de densidade) no desenho e quando um dos dois mudou,
+  // numa vez só: cada mudança refaz o buffer de desenho. Na troca para o MacBook,
+  // a densidade da imagem parada (3844 × 2432) seguida da do giro custava ~10 ms no clique
+  function ajustarCanvas() {
+    const W = w + 2 * mx, H = h + 2 * my, P = densidadeUsada(), k = W + 'x' + H + '@' + P;
+    if (k === tamanho) return;
+    tamanho = k;
+    renderer.setDrawingBufferSize(W, H, P);
+  }
+
   function desenhar() {
     if (!renderer || !w || !h) return;
+    ajustarCanvas();
     aplicarPose(atual);
     renderer.render(scene, camera);
+    grf.lid = atual.lid; // a abertura da tampa no último quadro desenhado
   }
 
   function parar() {
@@ -497,6 +515,12 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
 
   function quadro(agora) {
     const a = anim;
+    // adiantada: o 1º quadro já é um passo da animação (a pose de partida não foi
+    // desenhada, ou já está na tela): no mínimo um quadro (1/60 s) depois do começo
+    if (a.adiantada && !a.andou) {
+      a.andou = true;
+      a.t0 = Math.min(a.t0, agora - 1000 / 60);
+    }
     const t = Math.min(1, Math.max(0, (agora - a.t0) / a.ms));
     const e = a.ease(t);
     lerpPose(a.de, a.para, e, atual);
@@ -526,94 +550,127 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     });
   }
 
+  function preparar(d) {
+    const m = montagens.get(d);
+    if (m) return Promise.resolve(m);
+    let p = preparando.get(d);
+    if (!p) {
+      p = montarModelo(d).finally(() => preparando.delete(d));
+      preparando.set(d, p);
+    }
+    return p;
+  }
+
+  // lê o GLB de d e monta fora da cena (de frente, centrado, com os cantos da tela,
+  // a vista e o recorte); compila os shaders já, sem travar a página no 1º quadro
+  async function montarModelo(d) {
+    const [hdr, nova] = await Promise.all([
+      carregarEstudio(),
+      d.glb ? lerGlb(d.glb) : planoDaTela(d.tela),
+    ]);
+    if (descartado) return void liberar(nova, telaMat);
+    luzDaCena(scene, hdr);
+    const ts = malhasDaTela(nova, d.tela.no);
+    if (!ts.length) {
+      liberar(nova, telaMat);
+      throw new Error('motor: tela não achada: ' + d.tela.no);
+    }
+    let tp = null;
+    try {
+      tp = d.tampa ? montarTampa(nova, ts, d.tampa) : null;
+    } catch (e) {
+      liberar(nova, telaMat);
+      throw e;
+    }
+    const m = { d, raiz: nova, telas: ts, tampa: tp, meia: { x: 1, y: 1, raio: 1 }, cantos: [new Vector3(), new Vector3(), new Vector3(), new Vector3()], vista: null };
+    // de frente é com a tampa em pé (fora do pivô: a montagem não depende da pose
+    // do aparelho que está na tela)
+    if (tp) tp.grupo.rotation.x = anguloDaTampa(tp, 1);
+    deFrente(nova, ts, { rumo: tp?.base, paisagem: !!d.paisagem });
+    // centro do aparelho na origem; a câmera fica justa nele (folga do render.ts).
+    // Com a tampa (MacBook), caixas exatas: as malhas da tampa estão giradas
+    const exata = !!tp;
+    const b = caixa([nova], undefined, exata), s = b.getSize(new Vector3());
+    nova.position.sub(b.getCenter(new Vector3()));
+    nova.updateMatrixWorld(true);
+    const folga = s.y * 0.004;
+    m.meia.x = s.x / 2 + folga;
+    m.meia.y = s.y / 2 + folga;
+    m.meia.raio = s.length() / 2;
+    // os quatro cantos da tela de frente, guardados no espaço da 1ª malha da tela
+    for (const t of ts) {
+      for (const mt of [].concat(t.material)) if (mt !== telaMat) liberarMaterial(mt);
+      t.material = telaMat;
+    }
+    const bt = caixa(ts, undefined, exata), c = m.cantos;
+    c[0].set(bt.min.x, bt.max.y, bt.max.z);
+    c[1].set(bt.max.x, bt.max.y, bt.max.z);
+    c[2].set(bt.max.x, bt.min.y, bt.max.z);
+    c[3].set(bt.min.x, bt.min.y, bt.max.z);
+    for (const v of c) ts[0].worldToLocal(v);
+    // rente à frente do aparelho (o vidro), um pouco à frente para vencer a profundidade
+    let zFrente = b.max.z - b.getCenter(new Vector3()).z + s.z * 0.002, ajuste = null;
+    if (d.perspectiva) {
+      // na perspectiva o recorte fica rente à frente da tela (e não do aparelho: a
+      // base vem 22 cm para a frente), e encolhe o tanto que fica mais perto do
+      // olho, para cair em cima da tela
+      const bc = caixa([nova], undefined, true), { distancia, altura } = d.perspectiva, q = d.quadro;
+      const vi = (m.vista = { olho: new Vector3(), tela: new Box3().copy(bt), alvo: [q.tela[0] / q.w, q.tela[1] / q.h, q.tela[2] / q.w, q.tela[3] / q.h] });
+      vi.olho.set((bt.min.x + bt.max.x) / 2, bc.min.y + altura, bt.max.z + distancia);
+      zFrente = frenteDaTela(nova, bt) + 0.0002;
+      ajuste = { x: vi.olho.x, y: vi.olho.y, k: (vi.olho.z - zFrente) / (vi.olho.z - bt.max.z) };
+    }
+    if (d.tela.recorte) {
+      const r = recorteDaTela(ts, zFrente, ajuste);
+      if (!r) {
+        liberar(nova, telaMat);
+        throw new Error('motor: contorno da tela não achado: ' + d.tela.no);
+      }
+      ts[0].add(r);
+    }
+    if (d.tela.bordaDeBaixo) {
+      // um pouco atrás do recorte (que passa por cima dela) e ainda à frente do vidro
+      const f = faixaDeBaixo(nova, ts, d.tela.bordaDeBaixo, bt, zFrente - s.z * 0.001);
+      f ? ts[0].add(f) : console.warn('motor: borda de baixo não achada: ' + d.tela.bordaDeBaixo.material);
+    }
+    if (renderer) await renderer.compileAsync(nova, d.perspectiva ? persp : orto, scene);
+    if (descartado) return void liberar(nova, telaMat);
+    montagens.set(d, m);
+    return m;
+  }
+
+  // põe a montagem m na tela, no lugar do aparelho de agora (que fica na memória)
+  function usar(m) {
+    if (raiz && raiz !== m.raiz) pivo.remove(raiz);
+    desc = m.d;
+    raiz = m.raiz;
+    telas = m.telas;
+    tampa = m.tampa;
+    meia = m.meia;
+    cantosLocais = m.cantos;
+    if (m.vista) vista = m.vista;
+    camera = m.vista ? persp : orto;
+    pivo.rotation.set(0, 0, 0);
+    pivo.add(raiz);
+    pivo.updateMatrixWorld(true);
+    pintar();
+    medir(); // a densidade é a do aparelho (densidadeMax)
+  }
+
   const motor = {
     host,
+    // o aparelho d na tela (lendo o modelo, se ainda não estiver na memória)
     async carregar(d) {
       const minha = ++vez;
       parar();
-      const [hdr, nova] = await Promise.all([
-        carregarEstudio(),
-        d.glb ? lerGlb(d.glb) : planoDaTela(d.tela),
-      ]);
-      if (minha !== vez || descartado) return liberar(nova, telaMat);
-      luzDaCena(scene, hdr);
-      const ts = malhasDaTela(nova, d.tela.no);
-      if (!ts.length) {
-        liberar(nova, telaMat);
-        throw new Error('motor: tela não achada: ' + d.tela.no);
-      }
-      let tp = null;
-      try {
-        tp = d.tampa ? montarTampa(nova, ts, d.tampa) : null;
-      } catch (e) {
-        liberar(nova, telaMat);
-        throw e;
-      }
-      if (raiz) {
-        pivo.remove(raiz);
-        liberar(raiz, telaMat);
-      }
-      desc = d;
-      raiz = nova;
-      telas = ts;
-      tampa = tp;
-      pivo.rotation.set(0, 0, 0);
-      pivo.updateMatrixWorld(true);
-      pivo.add(raiz);
-      // de frente é com a tampa em pé
-      if (tampa) tampa.grupo.rotation.x = anguloDaTampa(tampa, 1);
-      deFrente(raiz, telas, { rumo: tampa?.base, paisagem: !!d.paisagem });
-      // centro do aparelho na origem; a câmera fica justa nele (folga do render.ts).
-      // Com a tampa (MacBook), caixas exatas: as malhas da tampa estão giradas
-      const exata = !!tampa;
-      const b = caixa([raiz], undefined, exata), s = b.getSize(new Vector3());
-      raiz.position.sub(b.getCenter(new Vector3()));
-      raiz.updateMatrixWorld(true);
-      const folga = s.y * 0.004;
-      meia.x = s.x / 2 + folga;
-      meia.y = s.y / 2 + folga;
-      meia.raio = s.length() / 2;
-      // os quatro cantos da tela de frente, guardados no espaço da 1ª malha da tela
-      for (const t of telas) {
-        for (const m of [].concat(t.material)) if (m !== telaMat) liberarMaterial(m);
-        t.material = telaMat;
-      }
-      const bt = caixa(telas, undefined, exata);
-      cantosLocais[0].set(bt.min.x, bt.max.y, bt.max.z);
-      cantosLocais[1].set(bt.max.x, bt.max.y, bt.max.z);
-      cantosLocais[2].set(bt.max.x, bt.min.y, bt.max.z);
-      cantosLocais[3].set(bt.min.x, bt.min.y, bt.max.z);
-      for (const c of cantosLocais) telas[0].worldToLocal(c);
-      // rente à frente do aparelho (o vidro), um pouco à frente para vencer a profundidade
-      let zFrente = b.max.z - b.getCenter(new Vector3()).z + s.z * 0.002, ajuste = null;
-      camera = d.perspectiva ? persp : orto;
-      if (d.perspectiva) {
-        // na perspectiva o recorte fica rente à frente da tela (e não do aparelho: a
-        // base vem 22 cm para a frente), e encolhe o tanto que fica mais perto do
-        // olho, para cair em cima da tela
-        const bc = caixa([raiz], undefined, true), { distancia, altura } = d.perspectiva, q = d.quadro;
-        vista.tela.copy(bt);
-        vista.olho.set((bt.min.x + bt.max.x) / 2, bc.min.y + altura, bt.max.z + distancia);
-        vista.alvo = [q.tela[0] / q.w, q.tela[1] / q.h, q.tela[2] / q.w, q.tela[3] / q.h];
-        zFrente = frenteDaTela(raiz, bt) + 0.0002;
-        ajuste = { x: vista.olho.x, y: vista.olho.y, k: (vista.olho.z - zFrente) / (vista.olho.z - bt.max.z) };
-      }
-      if (d.tela.recorte) {
-        const r = recorteDaTela(telas, zFrente, ajuste);
-        if (!r) throw new Error('motor: contorno da tela não achado: ' + d.tela.no);
-        telas[0].add(r);
-      }
-      if (d.tela.bordaDeBaixo) {
-        // um pouco atrás do recorte (que passa por cima dela) e ainda à frente do vidro
-        const f = faixaDeBaixo(raiz, telas, d.tela.bordaDeBaixo, bt, zFrente - s.z * 0.001);
-        f ? telas[0].add(f) : console.warn('motor: borda de baixo não achada: ' + d.tela.bordaDeBaixo.material);
-      }
-      pintar();
-      renderer?.setPixelRatio(densidadeUsada());
-      medir();
-      // compila os shaders já, sem travar a página no 1º quadro
-      if (renderer) await renderer.compileAsync(scene, camera);
+      const m = await preparar(d);
+      // outra carga começou enquanto este lia (ou o motor foi descartado): este fica
+      // na memória para quando vier, mas não entra
+      if (!m || minha !== vez || descartado) return;
+      usar(m);
     },
+    // lê e monta o modelo de d sem pôr na tela (para trocar depois sem esperar)
+    preparar: (d) => preparar(d).then(() => {}),
     cor(f) {
       fin = f;
       pintar();
@@ -630,8 +687,9 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       desenhar();
     },
     // cancelável: uma chamada nova (ou pose, dormir, descartar) rejeita a anterior com AbortError.
-    // aCada(e, pose): a cada quadro, depois da interpolação e antes do desenho (e = ease(t))
-    animar(de, para, ms, ease, aCada) {
+    // aCada(e, pose): a cada quadro, depois da interpolação e antes do desenho (e = ease(t)).
+    // adiantada: o 1º quadro já sai um passo adiante da pose de partida
+    animar(de, para, ms, ease, aCada, { adiantada = false } = {}) {
       parar();
       if (reduzir.matches || !(ms > 0)) {
         motor.pose(para); // sem giro animado: troca num quadro só
@@ -639,7 +697,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
         return Promise.resolve();
       }
       return new Promise((res, rej) => {
-        anim = { de, para, ms, ease, aCada, t0: performance.now(), res, rej };
+        anim = { de, para, ms, ease, aCada, adiantada, t0: performance.now(), res, rej };
         grf.desenhando = true;
         raf = requestAnimationFrame(quadro);
       });
@@ -669,16 +727,18 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       ultimaImagem = img;
       return img;
     },
-    // px CSS relativos ao host; o mesmo objeto a cada chamada (copie se for guardar)
-    cantosDaTela() {
+    // px CSS relativos ao host; o mesmo objeto a cada chamada (copie se for guardar).
+    // p: os cantos numa outra pose (sem desenhar; a de agora volta depois)
+    cantosDaTela(p = atual) {
       if (!telas.length || !w || !h) return null;
-      aplicarPose(atual);
+      aplicarPose(p);
       for (let i = 0; i < 4; i++) {
         v.copy(cantosLocais[i]).applyMatrix4(telas[0].matrixWorld).project(camera);
         const q = cantos[CANTOS[i]];
         q[0] = ((v.x + 1) / 2) * (w + 2 * mx) - mx;
         q[1] = ((1 - v.y) / 2) * (h + 2 * my) - my;
       }
+      if (p !== atual) aplicarPose(atual);
       return cantos;
     },
     // retângulo (px CSS relativos ao host) onde a peça `nome` do aparelho aparece,
@@ -716,7 +776,6 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       mx = x;
       my = y;
       pr = densidade;
-      renderer?.setPixelRatio(densidadeUsada());
       estilo();
       medir();
       if (!dormindo && !anim) desenhar();
@@ -726,16 +785,24 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       dormindo = true;
       if (canvas) canvas.hidden = true;
     },
-    acordar() {
+    // p: acorda já nessa pose (um desenho só). semDesenho: quem chama anima em
+    // seguida, e o 1º quadro da animação desenha (o redimensionamento da canvas e o
+    // desenho ficam no quadro, e não no clique, que já segura o thread)
+    acordar(p, { semDesenho = false } = {}) {
+      if (p) {
+        parar();
+        Object.assign(atual, p);
+      }
       dormindo = false;
       if (canvas) canvas.hidden = false;
-      desenhar();
+      if (!semDesenho) desenhar();
     },
     descartar() {
       descartado = true;
       parar();
       ro.disconnect();
-      if (raiz) liberar(raiz, telaMat);
+      for (const m of montagens.values()) liberar(m.raiz, telaMat);
+      montagens.clear();
       raiz = null;
       telas = [];
       tampa = null;

@@ -2958,7 +2958,8 @@ stage.addEventListener("wheel", (e) => wheelZoom(e, e.clientX, e.clientY), {
 let pan = null;
 (stage.addEventListener("pointerdown", (e) => {
   if (!stage.classList.contains("pannable")) return;
-  const t = e.target.closest(".screen, button, input");
+  // a alça da tampa do MacBook no motor (.motor-alca) arrasta a tampa, não o palco
+  const t = e.target.closest(".screen, button, input, .motor-alca");
   (e.button === 1 || (e.button === 0 && !t)) &&
     ((pan = {
       x: e.clientX,
@@ -7118,7 +7119,10 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           // o iPhone de agora funciona como iPhone (src/sistema/iphone.js): barras,
           // gestos e botões; desligado ao sair do aparelho ou do motor
           sisDev = null,
-          sisOff = null;
+          sisOff = null,
+          // o palco já estava no MacBook Pro: a tampa abre só ao entrar nele (vindo
+          // de outro aparelho, ou na primeira carga), não a cada remontagem ou cor
+          naMac = !1;
         const corIphone = () => prefs.finish[finishKey("iphone")],
           noIphone = () => prefs.device === "iphone" && !!devEl?.querySelector(".ip-photo"),
           // MacBook Pro com ?mac=3d (o template só tem a .mb-photo nesse caso)
@@ -7155,9 +7159,11 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
         palco.tema(devDark());
         (noIphone() || noMac()) && palco.prender(devEl, devEl.querySelector("iframe"));
         try {
-          // o modelo do aparelho de agora (o MacBook só com ?mac=3d); os outros
-          // aparelhos começam com o iPhone carregado, para quando ele vier
-          await (noMac() ? palco.trocar(m.MACBOOK, corMac()) : palco.trocar(m.IPHONE, corIphone()));
+          // o modelo do aparelho de agora (o MacBook só com ?mac=3d, e a tampa abre);
+          // os outros aparelhos começam com o iPhone carregado, para quando ele vier
+          await ((naMac = noMac())
+            ? palco.trocar(m.MACBOOK, corMac(), { abrir: !0 })
+            : palco.trocar(m.IPHONE, corIphone()));
         } catch (e) {
           // sem canvas escondida, contexto vivo nem ResizeObserver
           throw (desligar(), e);
@@ -7186,14 +7192,17 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           // chamado a cada setFinish (troca de cor e de aparelho): o palco vai para
           // o iPhone de agora (ou sai); aparelho novo, mostra; cor nova, muda direto
           sincronizar() {
-            if (noMac())
+            if (noMac()) {
+              const abrir = !naMac;
               return (
+                (naMac = !0),
                 semSistema(),
                 palco.prender(devEl, devEl.querySelector("iframe"))
-                  ? palco.trocar(m.MACBOOK, corMac()).catch(desligar)
+                  ? palco.trocar(m.MACBOOK, corMac(), { abrir }).catch(desligar)
                   : palco.cor(corMac())
               );
-            if (!noIphone()) return (semSistema(), palco.soltar());
+            }
+            if (((naMac = !1), !noIphone())) return (semSistema(), palco.soltar());
             (palco.prender(devEl, devEl.querySelector("iframe"))
               ? palco.trocar(m.IPHONE, corIphone()).catch(desligar)
               : palco.cor(corIphone()),
@@ -7249,6 +7258,16 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           },
         };
         motor3d.sincronizar();
+        // com ?mac=3d, o MacBook fica pronto na memória (sem esperar o clique): ao
+        // escolhê-lo, a tampa começa a abrir no quadro seguinte. Depois da imagem
+        // parada de agora, num momento ocioso
+        MAC3D &&
+          !naMac &&
+          palco
+            .esperar()
+            .then(() => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 1000))))
+            .then(() => ligado && motor.preparar(m.MACBOOK))
+            .catch((e) => console.warn("motor 3D: MacBook", e));
       })
       .catch((e) => console.warn("motor 3D", e)),
   );
