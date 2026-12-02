@@ -164,21 +164,27 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     // o palco está no .dev d, com a imagem ou a canvas no lugar da foto
     preso: (d) => !!d && d === dev && d.classList.contains('motor3d'),
 
-    // liga o palco ao aparelho de agora; devolve true se mudou de aparelho
+    // liga o palco ao aparelho de agora; devolve true se mudou de aparelho. Aparelho
+    // novo: a imagem e a canvas ficam escondidas (o corpo de CSS dele à mostra) até
+    // o trocar() de quem chamou: a imagem de agora ainda é a do aparelho velho
     prender(d, f) {
       const t = d?.querySelector('.screen') || f?.closest('.screen'), foto = d?.querySelector('.ip-photo, .mb-photo');
       if (!d || !t || !foto) return palco.soltar(), false;
       if (d === dev && t === tela && host.parentNode === foto) return false;
       cancelarGiro();
       // o aparelho velho (ainda na tela durante a troca cruzada) volta à foto da 2.6
-      if (dev && dev !== d) dev.classList.remove('motor3d');
+      const novo = dev !== d;
+      if (dev && novo) dev.classList.remove('motor3d');
       dev = d;
       tela = t;
       corpo = foto.parentElement;
       foto.prepend(host);
       const a = posicao(host, corpo), b = posicao(tela, corpo);
       desc0 = [a[0] - b[0], a[1] - b[1]];
-      mostrar();
+      if (!novo) return mostrar(), true;
+      vez++; // um congelamento do aparelho velho não entra no novo
+      img.hidden = true;
+      motor.dormir();
       return true;
     },
     // o aparelho de agora não é do motor
@@ -257,6 +263,11 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       if (d !== desc) {
         vez++;
         desc = null;
+        // até o modelo novo carregar, fica o corpo de CSS (nem a imagem nem a
+        // canvas do aparelho velho, esticadas no lugar do novo)
+        img.hidden = true;
+        dev?.classList.remove('motor3d');
+        motor.dormir();
         await motor.carregar(d);
         // outra troca começou enquanto este modelo carregava (iPhone e MacBook
         // trocados depressa): o motor já carrega o outro, este não vale mais

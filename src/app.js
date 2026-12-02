@@ -1118,9 +1118,12 @@ const stage = $("#stage"),
   deviceBox = $("#device");
 // iPhone do motor 3D (padrão desde a 3.0.0-a2; ?motor=css desliga): ver o fim do arquivo. { sincronizar, tema, esperar, ativo, girar }
 let motor3d = null;
-// MacBook Pro no motor 3D (Fase 2): só com ?mac=3d, até a aprovação. Sem ele, o
-// MacBook é o de CSS e o modelo nem é baixado. O Neo fica sempre no CSS.
-const MAC3D = /[?&]mac=3d\b/.test(location.search);
+// MacBook Pro no motor 3D (Fase 2): só com ?mac=3d, até a aprovação, e com o motor
+// ligado (?motor=css ou prefs.motor = "css" deixam a marcação da 2.6 como está).
+// Sem ele, o MacBook é o de CSS e o modelo nem é baixado. O Neo fica sempre no CSS.
+const MAC3D =
+  /[?&]mac=3d\b/.test(location.search) &&
+  !(/[?&]motor=css\b/.test(location.search) || prefs.motor === "css");
 let devEl = null,
   units = [],
   focused = null;

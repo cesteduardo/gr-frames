@@ -799,8 +799,18 @@ await test('sem ?mac=3d, MacBook no CSS', async () => {
     ok(!glb.length, 'sem ?mac=3d baixou o modelo do MacBook: ' + glb.join(', '));
     const r = await q.evaluate(() => ({ motor3d: devEl.classList.contains('motor3d'), img: !!document.querySelector('.dev.macbook img.motor-parado'), tampa: getComputedStyle(document.querySelector('.dev .mb-lid')).backgroundImage !== 'none', base: document.querySelector('.dev .mb-base').offsetWidth > 0 }));
     ok(!r.motor3d && !r.img && r.tampa && r.base, 'sem ?mac=3d o MacBook devia ser o de CSS: ' + JSON.stringify(r));
+    ok(!(await q.$('.dev .mb-photo')), 'sem ?mac=3d sobrou a .mb-photo no MacBook');
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
+  // ?mac=3d com o motor desligado (?motor=css): a marcação da 2.6, sem a .mb-photo
+  const c = await abrirMac(BASE + '?mac=3d&motor=css'), pc = [];
+  try {
+    c.on('request', (r) => pc.push(r.url()));
+    await c.waitForTimeout(1500);
+    const r = await c.evaluate(() => ({ foto: !!document.querySelector('.dev .mb-photo'), motor3d: devEl.classList.contains('motor3d'), grfMotor: 'grfMotor' in window }));
+    ok(!r.foto && !r.motor3d && !r.grfMotor && !pc.some(pediuMotor), '?mac=3d&motor=css devia ser a 2.6 sem mudança: ' + JSON.stringify(r));
+    ok(!c.errors.length, c.errors.join(' | '));
+  } finally { await c.context().close(); }
 });
 await test('motor MacBook: o Neo fica no CSS, mesmo com ?mac=3d', async () => {
   const q = await motorMac();
@@ -811,6 +821,48 @@ await test('motor MacBook: o Neo fica no CSS, mesmo com ?mac=3d', async () => {
     ok(r.neo && !r.motor3d && !r.img && r.iw === 1408, 'Neo com ?mac=3d: ' + JSON.stringify(r));
     await q.click('#modelBtn');
     await q.waitForSelector(MAC_IMG, { timeout: 15000 });
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+// troca iPhone ⇄ MacBook com ?mac=3d: a cada quadro, do clique até a imagem do
+// aparelho novo, nunca aparece a imagem parada do outro (pela marca e pelo formato)
+// e o .motor3d (que esconde o corpo de CSS) só fica no aparelho com a imagem dele à
+// mostra, ou com a canvas acordada no lugar dela
+const amostrarTroca = (q, device, id) => q.evaluate(async ({ device, id }) => {
+  const erros = [], visto = new Set();
+  let n = 0, pronta = false;
+  const olhar = () => {
+    const d = devEl, i = d?.querySelector('img.motor-parado'), c = d?.querySelector('canvas.motor');
+    const imgVisivel = !!i && !i.hidden && !!i.src && i.offsetWidth > 0, canvasVisivel = !!c && !c.hidden;
+    const m3 = !!d?.classList.contains('motor3d'), aqui = d?.classList.contains(device);
+    n++;
+    if (imgVisivel) {
+      const h = i.parentElement, fi = i.naturalWidth / i.naturalHeight, fh = h.clientWidth / h.clientHeight;
+      if (i.dataset.desc !== (d.classList.contains('macbook') ? 'macbook' : 'iphone') || Math.abs(fi / fh - 1) > 0.02) visto.add(`imagem de outro aparelho: ${i.dataset.desc} (${fi.toFixed(3)}) num host de ${fh.toFixed(3)}, em .${[...d.classList].join('.')}`);
+      if (aqui && i.dataset.desc === id) pronta = true;
+    }
+    if (m3 && !imgVisivel && !canvasVisivel) visto.add('.motor3d sem imagem nem canvas (corpo de CSS escondido à toa)');
+  };
+  document.querySelector(`#deviceSeg [data-device="${device}"]`).click();
+  const t0 = performance.now();
+  while (performance.now() - t0 < 15000 && !(pronta && performance.now() - t0 > 800)) {
+    olhar();
+    await new Promise((r) => requestAnimationFrame(r));
+  }
+  erros.push(...visto);
+  return { erros, quadros: n, pronta, ms: Math.round(performance.now() - t0) };
+}, { device, id });
+await test('motor MacBook: trocar com o iPhone não mostra a imagem do outro', async () => {
+  const q = await page();
+  try {
+    await q.goto(BASE + '?mac=3d');
+    await q.waitForSelector('.dev.iphone img.motor-parado[data-desc="iphone"]:not([hidden])', { timeout: 30000 });
+    const a = await amostrarTroca(q, 'macbook', 'macbook');
+    console.log(`      iPhone → MacBook: ${a.quadros} quadros em ${a.ms} ms, ${a.erros.length} problemas`);
+    ok(a.pronta && !a.erros.length, 'iPhone → MacBook: ' + JSON.stringify(a));
+    const b = await amostrarTroca(q, 'iphone', 'iphone');
+    console.log(`      MacBook → iPhone: ${b.quadros} quadros em ${b.ms} ms, ${b.erros.length} problemas`);
+    ok(b.pronta && !b.erros.length, 'MacBook → iPhone: ' + JSON.stringify(b));
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });
