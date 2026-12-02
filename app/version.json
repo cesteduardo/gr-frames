@@ -1,7 +1,16 @@
 {
- "version": "3.0.0-a3",
+ "version": "3.0.0-a4",
  "date": "2026-12-02",
  "history": [
+  {
+   "version": "3.0.0-a4",
+   "date": "2026-12-02",
+   "notes": [
+    "Com ?mac=3d no endereço, a tampa do MacBook Pro 14\" abre ao entrar no aparelho, com o site preso à tela durante o movimento.",
+    "Dá para arrastar a tampa pela faixa de cima: ela para no ângulo em que você soltar e, se ficar baixa demais, fecha e abre de novo, como a de verdade. O PNG e a apresentação saem no ângulo em que ela estiver.",
+    "Sem ?mac=3d, nada muda."
+   ]
+  },
   {
    "version": "3.0.0-a3",
    "date": "2026-12-02",

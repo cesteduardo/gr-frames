@@ -1,9 +1,12 @@
 // GR Frames · mede a fluidez da rolagem do site dentro do aparelho.
-// node tools/rolagem.mjs <url> [--firefox|--chromium] [--vezes N]
+// node tools/rolagem.mjs <url> [--firefox|--chromium] [--vezes N] [--aparelho ID]
 // Abre a URL e o site de exemplo, espera 2 s, rola o iframe com a roda do mouse por 4 s
 // e conta, por requestAnimationFrame dentro do app, os quadros com mais de 50 ms.
 // Imprime JSON { longos, max, rolou } (rolou = pixels que o iframe de fato rolou);
 // com --vezes N imprime { execucoes: [...], mediana: { longos, max } }.
+// --aparelho ID: antes de abrir o site, escolhe o aparelho (botão #deviceSeg
+// [data-device=ID], ex.: macbook com ?mac=3d) e espera a imagem parada do motor dele
+// (até 30 s; sem motor, segue depois de 3 s).
 // Sai com código 1 se o iframe rolou menos de 200 px (a medida não valeria).
 // Firefox: com janela por padrão (DISPLAY=:0 se não houver), pois o headless usa
 // renderização por software; HEADLESS=1 força headless e avisa que não vale para o limite.
@@ -12,8 +15,9 @@
 import { chromium, firefox } from 'playwright';
 
 const args = process.argv.slice(2);
-const iV = args.indexOf('--vezes');
-const url = args.find((a, i) => !a.startsWith('--') && !(iV >= 0 && i === iV + 1));
+const iV = args.indexOf('--vezes'), iA = args.indexOf('--aparelho');
+const aparelho = iA >= 0 ? args[iA + 1] : null;
+const url = args.find((a, i) => !a.startsWith('--') && !(iV >= 0 && i === iV + 1) && !(iA >= 0 && i === iA + 1));
 if (!url) { console.error('uso: node tools/rolagem.mjs <url> [--firefox|--chromium] [--vezes N]'); process.exit(1); }
 const usaFirefox = args.includes('--firefox');
 const vezes = iV >= 0 ? Math.max(1, parseInt(args[iV + 1], 10) || 1) : 1;
@@ -36,6 +40,10 @@ async function uma() {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForTimeout(1500);
+    if (aparelho) {
+      await page.click(`#deviceSeg [data-device="${aparelho}"]`);
+      await page.waitForSelector(`.dev.${aparelho} img.motor-parado:not([hidden])`, { timeout: 30000 }).catch(() => page.waitForTimeout(3000));
+    }
     await page.evaluate(() => openSample());
     await page.waitForTimeout(2000);
     const r = await page.locator('.dev iframe').first().boundingBox();

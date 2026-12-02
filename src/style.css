@@ -6739,6 +6739,32 @@ body.d3-on .readout {
 .macbook.motor3d .mb-feet {
   visibility: hidden;
 }
+/* a tampa do modelo se mexendo, ou parada baixada (src/motor/palco3d.js): a
+   .mb-screen vai presa à tela do modelo (matrix3d) e passa da moldura de CSS em pé
+   (perto do olho, a tampa baixada fica mais larga), que não pode cortá-la; o fundo
+   preto, o filete, o reflexo e o brilho da tampa de CSS ficariam parados no lugar
+   dela em pé, aparecendo pelo vão acima da tampa baixada */
+.macbook.motor-tampa .mb-bezel {
+  overflow: visible;
+  background: none;
+}
+.macbook.motor-tampa .mb-rim,
+.macbook.motor-tampa .glare,
+.macbook.motor-tampa .mb-lid::after {
+  display: none;
+}
+/* a alça: a faixa de cima da tampa (acima da tela, fora do site e das barras), que
+   arrasta o ângulo; a .mb-photo não tem eventos, a alça tem */
+.motor-alca {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  z-index: 1;
+}
+.motor-alca.pegando {
+  cursor: grabbing;
+}
 .iphone .ip-band {
   background: none;
   box-shadow: none;
