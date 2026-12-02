@@ -1,0 +1,70 @@
+{
+  "versao": "3.0.0-a2",
+  "data": "2026-12-01",
+  "codigo": "motor-a2: o iPhone abre no motor 3D por padrão (sem parâmetro); ganchos de teste só com window.grfTeste",
+  "maquina": "GTX 1660, Linux (CachyOS), viewport 1600x1000",
+  "rolagem": {
+    "ferramenta": "tools/rolagem.mjs --vezes N, URL SEM parâmetro (padrão: iPhone no motor), iPhone parado com a imagem do motor (4 s de roda do mouse sobre o iframe; longos = quadros > 50 ms)",
+    "limite": "Firefox mediana de 5 com janela, longos <= 4 e max <= 70 ms; Chromium mediana, longos <= 1",
+    "firefox": {
+      "modo": "com janela (DISPLAY=:0), firefox-1538, backend webgl2",
+      "execucoes": [
+        {
+          "longos": 1,
+          "max": 57,
+          "rolou": 1774
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1774
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1774
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1774
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1774
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 17
+      },
+      "passou": true
+    },
+    "chromium": {
+      "modo": "headless, GPU_ARGS=\"--use-angle=gl-egl --ignore-gpu-blocklist --enable-gpu\", chromium-1234, backend webgl2",
+      "execucoes": [
+        {
+          "longos": 0,
+          "max": 33,
+          "rolou": 1774
+        },
+        {
+          "longos": 0,
+          "max": 17,
+          "rolou": 1774
+        },
+        {
+          "longos": 0,
+          "max": 33,
+          "rolou": 1774
+        }
+      ],
+      "mediana": {
+        "longos": 0,
+        "max": 33
+      },
+      "passou": true
+    }
+  }
+}

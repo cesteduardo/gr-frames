@@ -220,10 +220,21 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   const placa = await acharPlaca();
   if (!placa) return null;
 
-  // estado que os testes e o percurso leem
-  // clicar(peca): clica no ponto da página onde a peça do modelo aparece (o que
-  // estiver ali recebe o clique, como um dedo); devolve { x, y, alvo }
-  const grf = (window.grfMotor = { backend: null, desenhando: false, tema: 'claro', _ultimaImagem: null, _perder: () => perder(), _descartar: () => motor.descartar(), clicar: (nome) => clicar(nome) });
+  // estado que os testes e o percurso leem; em produção, só leitura inofensiva
+  const grf = (window.grfMotor = { backend: null, desenhando: false, tema: 'claro' });
+  // a última imagem congelada (a anterior é solta a cada congelamento)
+  let ultimaImagem = null;
+  // ganchos de teste: só com window.grfTeste === true (o runner de testes define
+  // antes de a página carregar). clicar(peca): clica no ponto da página onde a peça
+  // do modelo aparece (o que estiver ali recebe o clique, como um dedo); devolve
+  // { x, y, alvo }
+  if (window.grfTeste === true)
+    Object.defineProperties(grf, {
+      _ultimaImagem: { get: () => ultimaImagem, enumerable: true },
+      _perder: { value: () => perder(), enumerable: true },
+      _descartar: { value: () => motor.descartar(), enumerable: true },
+      clicar: { value: (nome) => clicar(nome), enumerable: true },
+    });
 
   const scene = new Scene();
   const pivo = new Group(); // gira em torno do centro do aparelho
@@ -305,7 +316,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     if (recuperando || descartado) return;
     recuperando = true;
     parar();
-    const congelada = !!grf._ultimaImagem;
+    const congelada = !!ultimaImagem;
     desmontar();
     try {
       const p = await acharPlaca();
@@ -323,7 +334,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     }
   }
 
-  // só para teste: derruba a placa de propósito
+  // só para teste (grfTeste): derruba a placa de propósito
   function perder() {
     if (device) device.destroy();
     else renderer?.backend.gl?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -525,8 +536,8 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
         k.getContext('2d').drawImage(canvas, mx * s, my * s, w * s, h * s, 0, 0, k.width, k.height);
       }
       const img = k.transferToImageBitmap();
-      grf._ultimaImagem?.close(); // a anterior já foi usada (o palco copia na hora)
-      grf._ultimaImagem = img;
+      ultimaImagem?.close(); // a anterior já foi usada (o palco copia na hora)
+      ultimaImagem = img;
       return img;
     },
     // px CSS relativos ao host; o mesmo objeto a cada chamada (copie se for guardar)

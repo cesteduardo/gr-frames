@@ -6660,7 +6660,7 @@ body.d3-on .readout {
     var(--photo) 80px 80px / 446.7px 911.48px no-repeat,
     url("assets/frames/iphone-sombra-deitado.webp") 0 0 / 100% 100% no-repeat;
 }
-/* motor 3D (?motor=3d): a imagem parada do motor fica no lugar da foto, na mesma
+/* motor 3D (padrão desde a 3.0.0-a2): a imagem parada do motor fica no lugar da foto, na mesma
    caixa (80 px de folga, 446,7 × 911,48 px); da .ip-photo fica só a sombra. O
    Controle da Câmera (::after) continua por cima. */
 .motor-host {
@@ -6790,7 +6790,7 @@ button.itog:focus-visible {
   justify-content: center;
 }
 
-/* sistema do iPhone (src/sistema/iphone.js, só com ?motor=3d): o iPhone do motor
+/* sistema do iPhone (src/sistema/iphone.js, padrão desde a 3.0.0-a2): o iPhone do motor
    funciona como iPhone. Tudo aqui vale só com a classe .sis-iphone no aparelho,
    que o sistema põe e tira; sem o motor, nada muda. */
 .iphone.sis-iphone {

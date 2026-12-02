@@ -1,7 +1,15 @@
 {
- "version": "3.0.0-a1",
+ "version": "3.0.0-a2",
  "date": "2026-12-01",
  "history": [
+  {
+   "version": "3.0.0-a2",
+   "date": "2026-12-01",
+   "notes": [
+    "O iPhone 18 Pro e o Pro Max agora abrem em 3D: desenhados ao vivo, giram com o site preso à tela e agem como iPhone. Em computador sem placa de vídeo compatível, fica o iPhone de sempre.",
+    "Para usar o iPhone de antes, abra com ?motor=css no endereço."
+   ]
+  },
   {
    "version": "3.0.0-a1",
    "date": "2026-12-01",

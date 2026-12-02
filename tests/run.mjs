@@ -19,8 +19,12 @@ const srv = await serve(dir, PORT);
 // CHROMIUM_PATH: usar um Chromium já instalado em vez do baixado pelo Playwright
 const browser = await chromium.launch({ args: ['--auto-accept-this-tab-capture', ...(process.env.GPU_ARGS||'').split(' ').filter(Boolean)], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 
-async function page(opts = {}) {
+// ganchos: window.grfTeste = true antes de a página carregar, para o motor expor os
+// ganchos de teste (grfMotor._perder, _descartar, clicar, _ultimaImagem); em
+// produção eles não existem
+async function page({ ganchos = true, ...opts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, ...opts });
+  if (ganchos) await ctx.addInitScript(() => { window.grfTeste = true; });
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', e => p.errors.push(e.message));
@@ -49,8 +53,10 @@ async function download(p, click) { const d = p.waitForEvent('download', { timeo
 console.log(`GR Frames · testes em ${path.relative(root, dir) || 'src'} (${BASE})\n`);
 const p = await page();
 
+// os testes da 2.6 abaixo pressupõem o iPhone de CSS: abrem com ?motor=css (o
+// padrão, desde a 3.0.0-a2, é o iPhone no motor 3D)
 await test('abre sem erros e mostra o aparelho', async () => {
-  await p.goto(BASE); await p.waitForTimeout(1500);
+  await p.goto(BASE + '?motor=css'); await p.waitForTimeout(1500);
   ok(await p.$('.dev iframe'), 'sem aparelho');
   ok(!p.errors.length, p.errors.join(' | '));
 });
@@ -249,12 +255,46 @@ await test('Duo em 3D: abre, dobra e sai sem sobras', async () => {
   ok(await p.evaluate(() => !!prefs.duoOpen) !== antes, 'o aparelho não voltou no estado do 3D');
   await noLeftovers(p);
 });
-// motor 3D (3.0): só com ?motor=3d; sem placa, fica o aparelho de CSS da 2.6
-await test('motor: liga com ?motor=3d e não carrega nada sem ele', async () => {
+// motor 3D (3.0): desde a 3.0.0-a2 o iPhone abre nele por padrão; ?motor=css volta
+// ao aparelho de CSS da 2.6 (nada do motor baixa); sem placa, fica a 2.6
+const pediuMotor = (u) => /assets\/(motor\.js|estudio\.hdr)|\.glb(\?|$)/.test(u);
+await test('padrão: iPhone abre no motor sem parâmetro', async () => {
+  const q = await page();
+  try {
+    await q.goto(BASE);
+    ok(await q.evaluate(() => prefs.device === 'iphone' && !location.search && !prefs.motor), 'perfil não está limpo ou a URL tem parâmetro');
+    await q.waitForFunction(() => window.grfMotor?.backend, null, { timeout: 15000 }).catch(() => { });
+    await q.waitForSelector('.dev img.motor-parado[data-cor]:not([hidden])', { timeout: 30000 }).catch(() => { });
+    const r = await q.evaluate(() => { const i = document.querySelector('.dev img.motor-parado'); return { backend: window.grfMotor?.backend ?? null, img: !!i && !i.hidden && i.offsetWidth > 0 && getComputedStyle(i).visibility !== 'hidden' && i.complete && i.naturalWidth > 0 }; });
+    ok(r.backend && r.img, 'sem parâmetro, o iPhone devia abrir no motor: ' + JSON.stringify(r));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('?motor=css: nada do motor', async () => {
   const q = await page(), pedidos = [];
-  q.on('request', r => pedidos.push(r.url()));
-  await q.goto(BASE); await q.waitForTimeout(2000);
-  ok(!pedidos.some(u => /assets\/(motor\.js|estudio\.hdr)/.test(u)), 'sem ?motor=3d baixou o motor');
+  try {
+    q.on('request', r => pedidos.push(r.url()));
+    await q.goto(BASE + '?motor=css'); await q.waitForTimeout(3000);
+    const motor = pedidos.filter(pediuMotor);
+    ok(!motor.length, 'com ?motor=css baixou o motor: ' + motor.join(', '));
+    const r = await q.evaluate(() => { const f = document.querySelector('.dev .ip-photo'); return { foto: !!f && f.offsetWidth > 0 && getComputedStyle(f).visibility !== 'hidden', img: !!document.querySelector('.dev img.motor-parado'), grfMotor: 'grfMotor' in window }; });
+    ok(r.foto && !r.img && !r.grfMotor, 'com ?motor=css devia ficar o iPhone de CSS: ' + JSON.stringify(r));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('produção sem ganchos', async () => {
+  const q = await page({ ganchos: false });
+  try {
+    await q.goto(BASE);
+    await q.waitForFunction(() => window.grfMotor?.backend, null, { timeout: 15000 }).catch(() => { });
+    const r = await q.evaluate(() => { const g = window.grfMotor; return { grfTeste: window.grfTeste, backend: g?.backend ?? null, leitura: !!g && 'desenhando' in g && 'tema' in g, ganchos: g ? ['_perder', '_descartar', 'clicar', '_ultimaImagem'].filter((k) => g[k] !== undefined) : null }; });
+    ok(r.grfTeste === undefined && r.backend && r.leitura, 'o motor devia estar ligado, com a leitura de sempre: ' + JSON.stringify(r));
+    ok(r.ganchos && !r.ganchos.length, 'em produção sobraram ganchos de teste: ' + JSON.stringify(r.ganchos));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor: liga com ?motor=3d', async () => {
+  const q = await page();
   await q.goto(BASE + '?motor=3d');
   await q.waitForFunction(() => window.grfMotor?.backend, null, { timeout: 15000 }).catch(() => { });
   const b = await q.evaluate(() => window.grfMotor?.backend);
@@ -271,7 +311,7 @@ await test('motor: sem placa, fica a 2.6', async () => {
     q.on('pageerror', e => erros.push(e.message));
     q.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) erros.push(m.text().slice(0, 200)); });
     q.on('request', r => pedidos.push(r.url()));
-    await q.goto(BASE + '?motor=3d'); await q.waitForTimeout(3000);
+    await q.goto(BASE); await q.waitForTimeout(3000);
     ok(pedidos.some(u => /assets\/motor\.js/.test(u)), 'o motor nem foi tentado');
     const r = await q.evaluate(() => ['gpu' in navigator, !!document.querySelector('.dev canvas.motor'), (() => { const f = document.querySelector('.dev .ip-photo'); return !!f && f.offsetWidth > 0 && getComputedStyle(f).visibility !== 'hidden'; })()]);
     ok(!r[0] && !r[1] && r[2], 'sem placa: ' + JSON.stringify(r));
@@ -280,7 +320,7 @@ await test('motor: sem placa, fica a 2.6', async () => {
 });
 await test('motor: placa perdida volta sozinha', async () => {
   const q = await page();
-  await q.goto(BASE + '?motor=3d');
+  await q.goto(BASE);
   // o app desenha um quadro e congela: a primeira imagem parada diz que já desenhou
   await q.waitForFunction(() => window.grfMotor?._ultimaImagem && document.querySelector('.dev canvas.motor'), null, { timeout: 15000 });
   // pixel da canvas do motor (a nova, não a da placa perdida): o mais opaco da
@@ -316,7 +356,7 @@ await test('motor: placa perdida volta sozinha', async () => {
 });
 await test('motor: descartado no meio da volta, não sobra nada', async () => {
   const q = await page();
-  await q.goto(BASE + '?motor=3d');
+  await q.goto(BASE);
   await q.waitForFunction(() => window.grfMotor?._ultimaImagem, null, { timeout: 15000 });
   // derruba a placa e descarta no meio da volta: quando o renderizador novo pede o
   // contexto da canvas (dentro do init), que é a janela em que a volta ainda não terminou
@@ -340,7 +380,7 @@ await test('motor: descartado no meio da volta, não sobra nada', async () => {
 // moldura de foto da 2.6 (assets/frames/iphone-*.webp) na área do corpo
 const motorIphone = async () => {
   const q = await page();
-  await q.goto(BASE + '?motor=3d');
+  await q.goto(BASE);
   await q.waitForSelector('.dev img.motor-parado[data-cor]', { timeout: 30000 });
   return q;
 };
@@ -542,7 +582,7 @@ await test('motor: DPR 1, 1,5 e 2 sem desalinhar', async () => {
   for (const dsf of [1, 1.5, 2]) {
     const q = await page({ deviceScaleFactor: dsf });
     try {
-      await q.goto(BASE + '?motor=3d');
+      await q.goto(BASE);
       await q.waitForSelector('.dev img.motor-parado[data-cor]:not([hidden])', { timeout: 30000 });
       await q.waitForTimeout(400);
       // parado ao abrir e depois de deitar e voltar pelo motor (o palco devolve
@@ -558,12 +598,12 @@ await test('motor: DPR 1, 1,5 e 2 sem desalinhar', async () => {
     } finally { await q.context().close(); }
   }
 });
-// sem ?motor=3d o app fica igual à 2.6.6: aparelho pedido no meio de um giro fica
+// com ?motor=css o app fica igual à 2.6.6: aparelho pedido no meio de um giro fica
 // na fila e não troca no fim do giro (a 2.6.6 só esvazia a fila no fim de uma troca)
 await test('sem o motor: aparelho pedido no meio do giro fica como na 2.6.6', async () => {
   const q = await page();
   try {
-    await q.goto(BASE); await q.waitForTimeout(1500);
+    await q.goto(BASE + '?motor=css'); await q.waitForTimeout(1500);
     await q.click('#deviceSeg [data-device="ipad"]'); await q.waitForTimeout(1800);
     await q.click('#rotateBtn'); await q.waitForTimeout(200);
     ok(await q.evaluate(() => document.body.classList.contains('moving')), 'aos 200 ms o iPad não estava girando');
@@ -659,7 +699,7 @@ await test('motor: cor trocada com o Comparar aberto, o iPhone fica no motor', a
 // de baixo .ios-home e a ilha .ip-island (Ruling D: vale o comportamento)
 const motorAmostra = async (opts) => {
   const q = await page(opts);
-  await q.goto(BASE + '?motor=3d');
+  await q.goto(BASE);
   await q.waitForSelector('.dev img.motor-parado[data-cor]:not([hidden])', { timeout: 30000 });
   await q.evaluate(() => openSample());
   await q.waitForFunction(() => { const f = document.querySelector('.dev iframe'); try { return /__site__/.test(f.contentWindow.location.href) && f.contentDocument.readyState === 'complete' && f.style.opacity !== '0'; } catch { return false; } }, null, { timeout: 15000 });

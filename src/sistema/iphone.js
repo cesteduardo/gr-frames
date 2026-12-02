@@ -1,4 +1,4 @@
-// GR Frames · sistema do iPhone (3.0, só com ?motor=3d): o iPhone do motor se
+// GR Frames · sistema do iPhone (3.0, padrão desde a 3.0.0-a2; ?motor=css desliga): o iPhone do motor se
 // comporta como o de verdade. É HTML por cima da tela e dos botões do modelo,
 // ligado ao template de hoje (src/app.js, TEMPLATES.iphone) pelas classes dele:
 //   .ios-safari  barra do Safari: encolhe numa pílula com o domínio ao rolar para

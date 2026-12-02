@@ -1116,7 +1116,7 @@ function hookLinks(e, t) {
 const stage = $("#stage"),
   holder = $("#holder"),
   deviceBox = $("#device");
-// iPhone do motor 3D (?motor=3d): ver o fim do arquivo. { sincronizar, tema, esperar, ativo, girar }
+// iPhone do motor 3D (padrão desde a 3.0.0-a2; ?motor=css desliga): ver o fim do arquivo. { sincronizar, tema, esperar, ativo, girar }
 let motor3d = null;
 let devEl = null,
   units = [],
@@ -1348,7 +1348,7 @@ async function morphDevice(e, t) {
       (t.apply(), savePrefs(), buildDevice());
       return;
     }
-    // iPhone no motor 3D (?motor=3d): o modelo gira e o site acompanha
+    // iPhone no motor 3D: o modelo gira e o site acompanha
     const viaMotor = !!motor3d?.ativo();
     setBusy(!0);
     try {
@@ -6483,7 +6483,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "3.0.0-a1",
+const APP_VERSION = "3.0.0-a2",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},
@@ -7088,15 +7088,17 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
       .then((m) => m.start({ force: /[?&]palco=gpu\b/.test(location.search) }))
       .catch((e) => console.warn("palco", e)),
   );
-// motor 3D (3.0, em obras): só com ?motor=3d ou prefs.motor = "3d"; sem isso,
-// nada do motor é baixado. Sem placa de vídeo, fica o aparelho de CSS.
+// motor 3D (3.0): desde a 3.0.0-a2 liga por padrão. Ordem: ?motor=css ou
+// prefs.motor = "css" ficam no caminho da 2.6 (nada do motor é baixado); ?motor=3d
+// ou prefs.motor = "3d" pedem o motor; sem nada, motor. Como o "3d" e o padrão dão
+// no mesmo, basta olhar o "css". Sem placa de vídeo, fica o aparelho de CSS.
 // Por enquanto só o iPhone vem do motor (src/motor/palco3d.js). Parado, um quadro
 // de frente, congelado numa imagem (img.motor-parado), toma o lugar da foto da
 // .ip-photo e gira e amplia (Pro Max) junto com o .ip-body, como a foto da 2.6; a
 // canvas dorme. Girando, o modelo gira de verdade na canvas e a tela do HTML (o
 // site, a ilha e as barras) fica presa à tela do modelo. Os outros aparelhos
 // continuam no CSS.
-(/[?&]motor=3d\b/.test(location.search) || prefs.motor === "3d") &&
+!(/[?&]motor=css\b/.test(location.search) || prefs.motor === "css") &&
   window.addEventListener("load", () =>
     import("./assets/motor.js?v=" + APP_VERSION)
       .then(async (m) => {
