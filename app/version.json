@@ -1,7 +1,14 @@
 {
- "version": "3.0.0-a2",
- "date": "2026-12-01",
+ "version": "3.0.0-a3",
+ "date": "2026-12-02",
  "history": [
+  {
+   "version": "3.0.0-a3",
+   "date": "2026-12-02",
+   "notes": [
+    "Nada muda no uso de sempre. Por baixo, o MacBook Pro 14\" em 3D entrou em testes e por enquanto só aparece com ?mac=3d no endereço."
+   ]
+  },
   {
    "version": "3.0.0-a2",
    "date": "2026-12-01",
