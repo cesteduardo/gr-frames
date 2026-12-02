@@ -741,6 +741,10 @@ const macMenuRight = () =>
     "dark",
   ];
 (prefs.device === "imac" && (prefs.device = "mac"), delete prefs.imacLevel2);
+// 3.0.0-a5: o MacBook Pro 14" em 3D vira o padrão. Quem tinha o Neo guardado como
+// escolha passa ao Pro uma vez (o Neo continua no seletor de modelo)
+prefs.mac3dA5 ||
+  ((prefs.mac3dA5 = 1), prefs.model?.macbook === "neo" && (prefs.model.macbook = "pro"));
 const savePrefs = () => {
     try {
       (typeof active < "u" &&
@@ -1118,12 +1122,14 @@ const stage = $("#stage"),
   deviceBox = $("#device");
 // iPhone do motor 3D (padrão desde a 3.0.0-a2; ?motor=css desliga): ver o fim do arquivo. { sincronizar, tema, esperar, ativo, girar }
 let motor3d = null;
-// MacBook Pro no motor 3D (Fase 2): só com ?mac=3d, até a aprovação, e com o motor
-// ligado (?motor=css ou prefs.motor = "css" deixam a marcação da 2.6 como está).
-// Sem ele, o MacBook é o de CSS e o modelo nem é baixado. O Neo fica sempre no CSS.
-const MAC3D =
-  /[?&]mac=3d\b/.test(location.search) &&
-  !(/[?&]motor=css\b/.test(location.search) || prefs.motor === "css");
+// MacBook Pro no motor 3D (Fase 2): padrão desde a 3.0.0-a5, com o motor ligado.
+// ?mac=css (só o MacBook) ou ?motor=css / prefs.motor = "css" (tudo) deixam a
+// marcação da 2.6 como está, e o modelo nem é baixado. O Neo fica sempre no CSS.
+const MAC3D = !(
+  /[?&]mac=css\b/.test(location.search) ||
+  /[?&]motor=css\b/.test(location.search) ||
+  prefs.motor === "css"
+);
 let devEl = null,
   units = [],
   focused = null;
@@ -6490,7 +6496,7 @@ function fitCompare() {
 }
 (window.addEventListener("resize", fitCompare),
   ($("#compareBtn").onclick = () => setCompare(!compareOn)));
-const APP_VERSION = "3.0.0-a4",
+const APP_VERSION = "3.0.0-a5",
   CFG = Object.assign(
     { plausible: "", errorEndpoint: "" },
     window.GRF_CONFIG || {},

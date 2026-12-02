@@ -787,19 +787,19 @@ await test('motor MacBook: parado, sem canvas viva', async () => {
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });
-await test('sem ?mac=3d, MacBook no CSS', async () => {
+await test('?mac=css, MacBook no CSS', async () => {
   const q = await page(), pedidos = [];
   try {
     q.on('request', (r) => pedidos.push(r.url()));
-    await q.goto(BASE);
+    await q.goto(BASE + '?mac=css');
     await q.waitForSelector('.dev img.motor-parado[data-cor]', { timeout: 30000 });
     await q.click('#deviceSeg [data-device="macbook"]');
     await q.waitForTimeout(3000);
     const glb = pedidos.filter((u) => /macbook-pro-14\.glb/.test(u));
-    ok(!glb.length, 'sem ?mac=3d baixou o modelo do MacBook: ' + glb.join(', '));
+    ok(!glb.length, 'com ?mac=css baixou o modelo do MacBook: ' + glb.join(', '));
     const r = await q.evaluate(() => ({ motor3d: devEl.classList.contains('motor3d'), img: !!document.querySelector('.dev.macbook img.motor-parado'), tampa: getComputedStyle(document.querySelector('.dev .mb-lid')).backgroundImage !== 'none', base: document.querySelector('.dev .mb-base').offsetWidth > 0 }));
-    ok(!r.motor3d && !r.img && r.tampa && r.base, 'sem ?mac=3d o MacBook devia ser o de CSS: ' + JSON.stringify(r));
-    ok(!(await q.$('.dev .mb-photo')), 'sem ?mac=3d sobrou a .mb-photo no MacBook');
+    ok(!r.motor3d && !r.img && r.tampa && r.base, 'com ?mac=css o MacBook devia ser o de CSS: ' + JSON.stringify(r));
+    ok(!(await q.$('.dev .mb-photo')), 'com ?mac=css sobrou a .mb-photo no MacBook');
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
   // ?mac=3d com o motor desligado (?motor=css): a marcação da 2.6, sem a .mb-photo
@@ -811,6 +811,23 @@ await test('sem ?mac=3d, MacBook no CSS', async () => {
     ok(!r.foto && !r.motor3d && !r.grfMotor && !pc.some(pediuMotor), '?mac=3d&motor=css devia ser a 2.6 sem mudança: ' + JSON.stringify(r));
     ok(!c.errors.length, c.errors.join(' | '));
   } finally { await c.context().close(); }
+});
+await test('a5: quem tinha o Neo guardado abre no MacBook Pro 3D (uma vez só)', async () => {
+  const q = await page();
+  try {
+    await q.addInitScript(() => { if (!sessionStorage.getItem('semeado')) { sessionStorage.setItem('semeado', '1'); localStorage.setItem('grframes:prefs', JSON.stringify({ device: 'macbook', model: { macbook: 'neo' } })); } });
+    await q.goto(BASE);
+    await q.waitForSelector(MAC_IMG, { timeout: 30000 });
+    const r = await q.evaluate(() => ({ modelo: modelId('macbook'), motor3d: devEl.classList.contains('motor3d') }));
+    ok(r.modelo === 'pro' && r.motor3d, 'o Neo guardado devia virar o Pro em 3D: ' + JSON.stringify(r));
+    // escolher o Neo de novo fica valendo depois de recarregar
+    await q.click('#modelBtn');
+    await q.waitForTimeout(1800);
+    await q.reload();
+    await q.waitForTimeout(2500);
+    ok(await q.evaluate(() => modelId('macbook')) === 'neo', 'o Neo escolhido depois da a5 devia ficar');
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
 });
 await test('motor MacBook: o Neo fica no CSS, mesmo com ?mac=3d', async () => {
   const q = await motorMac();

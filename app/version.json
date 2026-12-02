@@ -1,7 +1,16 @@
 {
- "version": "3.0.0-a4",
+ "version": "3.0.0-a5",
  "date": "2026-12-02",
  "history": [
+  {
+   "version": "3.0.0-a5",
+   "date": "2026-12-02",
+   "notes": [
+    "O MacBook Pro 14\" agora abre em 3D para todos, sem precisar de nada no endereço: a tampa abre ao entrar, com o site preso à tela, e dá para arrastá-la pela faixa de cima.",
+    "Quem tinha o MacBook Neo guardado como escolha passa a abrir no Pro 14. O Neo continua no seletor de modelo.",
+    "Para usar o MacBook de antes, abra com ?mac=css no endereço."
+   ]
+  },
   {
    "version": "3.0.0-a4",
    "date": "2026-12-02",
