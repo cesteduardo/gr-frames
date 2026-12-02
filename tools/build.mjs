@@ -20,7 +20,7 @@ fs.writeFileSync(path.join(out, 'app.min.js'), `/* GR Frames ${version} · GR Br
 fs.writeFileSync(path.join(out, 'style.min.css'), minCss);
 // os ?v= do index.html acompanham a versão (cache de navegador e de CDN)
 const html = path.join(out, 'index.html');
-fs.writeFileSync(html, fs.readFileSync(html, 'utf8').replace(/\?v=[\d.]+/g, `?v=${version}`));
+fs.writeFileSync(html, fs.readFileSync(html, 'utf8').replace(/\?v=[\w.-]+/g, `?v=${version}`));
 // palco em WebGPU: módulo à parte, carregado depois do app quando há WebGPU
 fs.writeFileSync(path.join(out, 'assets/palco.js'), (await esbuild.transform(fs.readFileSync(path.join(root, 'src/palco.js'), 'utf8'), { ...opts, loader: 'js', format: 'esm' })).code);
 // percurso roteirizado (?percurso): módulo à parte, carregado só quando pedido

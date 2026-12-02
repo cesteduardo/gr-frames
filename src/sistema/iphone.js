@@ -443,8 +443,11 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
     });
   }
   // lateral: a tela apaga; de novo (ou um toque na tela, como no iPhone), acende
+  // o estado segue o DOM: o lightUp da 2.6 tira todo .scr-off do aparelho, e a
+  // referência ficaria num nó fora da página (o próximo toque precisaria de dois)
+  const apagadaAgora = () => (apagada?.isConnected ? apagada : (apagada = null));
   function lateral() {
-    if (apagada) {
+    if (apagadaAgora()) {
       const a = apagada;
       apagada = null;
       a.getAnimations().forEach((x) => x.cancel());
@@ -463,7 +466,7 @@ export function ligarSistemaIphone(devEl, frame0, { motor, medir } = {}) {
     const nome = e.target.closest('.sis-botao')?.dataset.peca;
     if (nome === 'volume+' || nome === 'volume-') {
       nivel = Math.min(1, Math.max(0, Math.round((nivel + (nome === 'volume+' ? 1 : -1) / 16) * 16) / 16));
-      if (!apagada) mostrarVolume();
+      if (!apagadaAgora()) mostrarVolume();
     } else if (nome === 'lateral') lateral();
   }, sinal);
 

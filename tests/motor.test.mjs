@@ -1,6 +1,7 @@
 // Testes das funções puras do motor 3D: node --test tests/motor.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { FRENTE, lerpPose, quadMatrix3d, voltadoParaFrente, curvaBezier } from '../src/motor/pose.js';
 
 const numeros = (s) => s.match(/matrix3d\((.*)\)/)[1].split(',').map(Number);
@@ -73,4 +74,20 @@ test('paralelogramo (câmera ortográfica) sai sem perspectiva: g e h exatamente
   assert.equal(m[7], 0);
   const [x, y] = aplica(m, 402, 874), alvo = P(402, 874);
   assert.ok(Math.abs(x - alvo[0]) < 1e-6 && Math.abs(y - alvo[1]) < 1e-6);
+});
+
+// versões de pré-lançamento (3.0.0-a1): o vnum do app.js e o ?v= do build.
+// O vnum mora no app.js (script comum, sem export): lido do texto da fonte
+const fonte = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const vnum = new Function(fonte('src/app.js').match(/const vnum = [\s\S]*?(?=\nasync function checkUpdate)/)[0] + '\nreturn vnum;')();
+test('vnum: a1 < a2 < final, e 2.6.6 < 3.0.0-a1', () => {
+  const ordem = ['2.6.5', '2.6.6', '2.10.0', '3.0.0-a1', '3.0.0-a2', '3.0.0-a10', '3.0.0-b1', '3.0.0-rc1', '3.0.0', '3.0.1-a1', '3.0.1'];
+  for (let i = 1; i < ordem.length; i++) assert.ok(vnum(ordem[i - 1]) < vnum(ordem[i]), `${ordem[i - 1]} devia ser menor que ${ordem[i]}`);
+  assert.equal(vnum('3.0.0-a1'), vnum('3.0.0-a1'));
+  assert.ok(vnum(undefined) < vnum('0.0.1'));
+});
+test('build: o ?v= do index.html troca a versão inteira, com pré-lançamento', () => {
+  const re = new Function('return ' + fonte('tools/build.mjs').match(/\.replace\((\/\\\?v=[^/]*\/g),/)[1])();
+  const html = '<script src="app.min.js?v=3.0.0-a1"></script><link href="style.min.css?v=2.6.6">';
+  assert.equal(html.replace(re, '?v=3.0.0-a2'), '<script src="app.min.js?v=3.0.0-a2"></script><link href="style.min.css?v=3.0.0-a2">');
 });

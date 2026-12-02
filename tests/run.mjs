@@ -636,6 +636,24 @@ await test('motor: tecla A no iPhone parado não congela de novo', async () => {
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });
+// Comparar aberto: o aparelho fica no holder escondido (host sem tamanho). Trocar a
+// cor ali não pode desligar o motor; ao fechar, congela com a cor nova
+await test('motor: cor trocada com o Comparar aberto, o iPhone fica no motor', async () => {
+  const q = await motorIphone();
+  try {
+    await q.waitForSelector('#holder img.motor-parado[data-cor]:not([hidden])', { timeout: 15000 });
+    await q.click('#compareBtn');
+    await q.waitForFunction(() => document.querySelector('#holder').hidden, null, { timeout: 5000 });
+    await q.evaluate(() => document.querySelector('#swatches button[title="Black"]').click());
+    await q.waitForTimeout(800);
+    ok(await q.evaluate(() => motor3d !== null && !!window.grfMotor.backend), 'trocar a cor com o Comparar aberto desligou o motor');
+    await q.click('#compareBtn');
+    await q.waitForSelector('#holder img.motor-parado[data-cor="Black"]:not([hidden])', { timeout: 5000 }).catch(() => null);
+    const r = await q.evaluate(() => { const i = document.querySelector('#holder img.motor-parado'); return { motor: motor3d !== null, backend: window.grfMotor.backend, cor: i?.dataset.cor, img: !!i && !i.hidden && i.offsetWidth > 0 && i.naturalWidth > 0, motor3d: devEl.classList.contains('motor3d') }; });
+    ok(r.motor && r.backend && r.cor === 'Black' && r.img && r.motor3d, 'depois do Comparar, o iPhone devia estar no motor com a cor nova: ' + JSON.stringify(r));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
 // iPhone no motor (3.0) funciona como iPhone (src/sistema/iphone.js). Seletores reais
 // do template: a barra do Safari é .ios-safari, a de status .ios-status, a barrinha
 // de baixo .ios-home e a ilha .ip-island (Ruling D: vale o comportamento)
@@ -745,6 +763,23 @@ await test('iPhone: botões do lado', async () => {
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });
+// a tela apagada pelo lateral e acesa por fora (o lightUp da 2.6 tira todo .scr-off):
+// o lateral segue o que está na tela, um clique só apaga de novo
+await test('iPhone: lateral apaga com um clique depois de a tela acender por fora', async () => {
+  const q = await motorAmostra();
+  const apagada = () => q.evaluate(() => { const e = document.querySelector('.dev .scr-off'); return !!e && +getComputedStyle(e).opacity > 0.9; });
+  try {
+    await q.evaluate(() => window.grfMotor.clicar('lateral')); await q.waitForTimeout(400);
+    ok(await apagada(), 'lateral: a tela não apagou');
+    await q.evaluate(() => lightUp(devEl)); await q.waitForTimeout(700);
+    ok(await q.evaluate(() => !document.querySelector('.dev .scr-off')), 'o lightUp não acendeu a tela');
+    await q.evaluate(() => window.grfMotor.clicar('lateral')); await q.waitForTimeout(400);
+    ok(await apagada(), 'depois de acender por fora, um clique no lateral não apagou a tela');
+    await q.evaluate(() => window.grfMotor.clicar('lateral')); await q.waitForTimeout(700);
+    ok(await q.evaluate(() => !document.querySelector('.dev .scr-off')), 'lateral de novo: a tela não acendeu');
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
 await test('iPhone: botões no lugar depois de girar', async () => {
   const q = await motorAmostra();
   const assentar = () => q.waitForFunction(() => !document.querySelector('.dev.motor-girando'), null, { timeout: 8000 }).then(() => q.waitForTimeout(400));
@@ -842,6 +877,38 @@ await test('iPhone: apresentação exportada da tela de início mostra o site', 
     ok(corpo?.w > 0 && corpo.src.startsWith('data:image/'), 'o corpo do iPhone não abriu no pacote: ' + JSON.stringify(corpo));
     ok(!r.errors.length, r.errors.join(' | '));
     ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+// apresentação exportada no meio do giro: a cópia do aparelho espera o giro acabar
+// (sem .motor-girando nem matrix3d na tela) e o corpo vai junto e abre do disco
+await test('motor: apresentação exportada no meio do giro sai parada e com o corpo', async () => {
+  const q = await motorAmostra();
+  try {
+    // o giro começa quando a última página é lida: a cópia do aparelho vem logo depois
+    await q.evaluate(() => {
+      const ler = readFile, ultima = active.root + active.pages.slice(0, PKG_MAX_PAGES).at(-1);
+      window.__giro = null;
+      window.readFile = async (u, f) => {
+        const r = await ler(u, f);
+        if (f === ultima && !window.__giro) { document.querySelector('#rotateBtn').click(); await new Promise((ok) => requestAnimationFrame(ok)); window.__giro = !!document.querySelector('.dev.motor-girando'); }
+        return r;
+      };
+    });
+    const f = await download(q, () => q.evaluate(() => { buildPackage(); }));
+    ok(await q.evaluate(() => window.__giro), 'o giro não começou durante a exportação');
+    const r = await page({ viewport: { width: 1000, height: 900 } });
+    await r.goto('file://' + f); await r.waitForTimeout(1500);
+    const v = await r.evaluate(async () => {
+      const i = document.querySelector('img.motor-parado');
+      if (i && !i.complete) await new Promise((ok) => (i.onload = i.onerror = ok));
+      return { girando: document.querySelectorAll('.motor-girando, .motor-sombra').length, matrix: [...document.querySelectorAll('.screen')].filter((s) => /matrix3d/.test(s.style.transform) || s.style.visibility).length, corpo: i ? { w: i.naturalWidth, hidden: i.hidden } : null };
+    });
+    console.log(`      pacote: ${JSON.stringify(v)}`);
+    ok(!v.girando && !v.matrix, 'o pacote saiu no meio do giro: ' + JSON.stringify(v));
+    ok(v.corpo?.w > 0 && !v.corpo.hidden, 'o corpo do iPhone não abriu no pacote: ' + JSON.stringify(v));
+    ok(!r.errors.length, r.errors.join(' | '));
+    ok(!q.errors.length, q.errors.join(' | '));
+    await r.context().close();
   } finally { await q.context().close(); }
 });
 await test('iPhone: navegar da tela de início volta ao site', async () => {

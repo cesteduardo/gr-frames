@@ -6504,11 +6504,17 @@ const track = (e, t) => {
   } catch {}
 };
 let latest = null;
-const vnum = (e) =>
-  String(e || "0")
-    .split(".")
-    .map((t) => +t || 0)
-    .reduce((t, a) => t * 1e3 + a, 0);
+// pré-lançamento ("3.0.0-a1") vem antes da final: a1 < a2 < b1 < rc1 < 3.0.0.
+// Sem o "-", a versão é a final (2.6.6 < 3.0.0-a1 < 3.0.0)
+const vnum = (e) => {
+  const [t, a] = String(e || "0").split("-"),
+    n = t
+      .split(".")
+      .map((s) => +s || 0)
+      .reduce((s, o) => s * 1e3 + o, 0),
+    p = /^([a-z]*)\.?(\d*)/i.exec(a || "");
+  return n * 1e3 + (a === void 0 ? 999 : ({ a: 1, alpha: 1, b: 2, beta: 2, rc: 3 }[p[1].toLowerCase()] || 0) * 100 + Math.min(99, +p[2] || 0));
+};
 async function checkUpdate() {
   if (location.protocol.startsWith("http"))
     try {
@@ -6943,6 +6949,9 @@ async function buildPackage() {
         const y = await readFile(active, active.root + d);
         y && (n[d] = await a.page(active, active.root + d, await y.text()));
       }
+      // motor 3D: a cópia sai parada (sem o giro nem a canvas viva), com a imagem
+      // parada da cor e do tema de agora, como no PNG (sem o motor, nada muda)
+      motor3d && (await motor3d.esperar());
       const s = curPage(focused) || o[0],
         i = devEl.cloneNode(!0);
       (i
@@ -6954,9 +6963,17 @@ async function buildPackage() {
         (i.style.transform = ""),
         (i.style.opacity = ""));
       // a imagem parada do motor (o corpo do iPhone) é um blob: do app, que o
-      // arquivo aberto do disco não lê: vai dentro do pacote
+      // arquivo aberto do disco não lê: vai dentro do pacote. Se a leitura falhar,
+      // a cópia sai com a foto da 2.6 (sem o motor)
       for (const v of i.querySelectorAll('img[src^="blob:"]'))
-        v.src = await fileToDataUrl(await (await fetch(v.src)).blob());
+        try {
+          v.src = await fileToDataUrl(await (await fetch(v.src)).blob());
+        } catch (d) {
+          (console.warn("motor 3D", d),
+            i.querySelectorAll(".motor-host").forEach((x) => x.remove()),
+            i.classList.remove("motor3d"));
+          break;
+        }
       const [r, c] = devSize();
       let l =
           "background:#f2f2f4;background-image:radial-gradient(90% 70% at 50% 25%,rgba(255,255,255,.7),rgba(0,0,0,.05))",

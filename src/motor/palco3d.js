@@ -51,6 +51,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
   let dev = null, tela = null, corpo = null, sombra = null;
   let desc = null, fin = null, escuro = false;
   let vez = 0; // congelamentos: só o último vale
+  let semTamanho = false; // um congelamento ficou para quando o host tiver tamanho
   let giro = null; // o giro em curso
   let desc0 = [0, 0]; // do host à tela, no espaço do .ip-body
   let tw = 0, th = 0; // tamanho da tela (lido no começo do giro, não a cada quadro)
@@ -81,6 +82,10 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
   }
 
   async function congelar(minha) {
+    // host sem tamanho (o aparelho escondido, como no Comparar aberto): não congela
+    // nem falha; tenta de novo quando o host ganhar tamanho (o ResizeObserver abaixo)
+    if (!host.clientWidth || !host.clientHeight) return void (semTamanho = true);
+    semTamanho = false;
     const cor = fin, tema = temaDe(escuro), id = desc.id;
     const b = await motor.congelar();
     // PNG por uma canvas 2D à parte: a ImageBitmap fica com o motor (os testes a leem)
@@ -144,6 +149,11 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     const escala = Math.hypot(r.width, r.height) / Math.hypot(w, h) || 1;
     return Math.min(dpr, Math.max(1, Math.ceil(escala * (devicePixelRatio || 1) * 1.5 * 4) / 4));
   }
+
+  const ro = new ResizeObserver(() => {
+    if (semTamanho && host.clientWidth && host.clientHeight) (semTamanho = false), mostrar();
+  });
+  ro.observe(host);
 
   const palco = {
     get parado() {
@@ -278,6 +288,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
       while (dev && desc && dev.isConnected && (giro || !pronta() || img.hidden) && performance.now() - t0 < ms) await new Promise((r) => setTimeout(r, 16));
     },
     descartar() {
+      ro.disconnect();
       palco.soltar();
       vez++;
       img.src && URL.revokeObjectURL(img.src);
