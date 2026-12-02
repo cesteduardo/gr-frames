@@ -1,7 +1,16 @@
 {
- "version": "2.6.6",
+ "version": "3.0.0-a1",
  "date": "2026-12-01",
  "history": [
+  {
+   "version": "3.0.0-a1",
+   "date": "2026-12-01",
+   "notes": [
+    "Nada muda no uso de sempre. Por baixo, começou o novo motor em 3D, que por enquanto só liga com ?motor=3d no endereço.",
+    "Com ?motor=3d, o iPhone 18 Pro e o Pro Max são desenhados em 3D ao vivo, iguais à moldura de foto, e giram em 3D com o site preso à tela.",
+    "Com ?motor=3d, o iPhone age como iPhone: a barra do Safari encolhe ao rolar, tocar no relógio sobe ao topo, a barrinha de baixo leva à tela de início e os botões do lado funcionam."
+   ]
+  },
   {
    "version": "2.6.6",
    "date": "2026-12-01",
