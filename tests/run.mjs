@@ -836,10 +836,11 @@ await test('iPhone: apresentação exportada da tela de início mostra o site', 
     const v = await r.evaluate(`({ sobra: [...document.querySelectorAll('.sis-em-inicio, .sis-inicio, .sis-botoes, .sis-volume, .sis-gira, .sis-iphone, .compacta, .carregando')].map((e) => e.className), site: ${naTela('iframe')}, h1: document.querySelector('iframe')?.contentDocument?.querySelector('h1')?.textContent || '' })`);
     console.log(`      pacote: ${JSON.stringify(v)}`);
     ok(!v.sobra.length && v.site && v.h1, 'o pacote devia mostrar o site, sem o sistema: ' + JSON.stringify(v));
-    // a imagem parada do motor vai no pacote com o endereço blob: do app, que o
-    // file:// não abre (vem da T3/T4, não do sistema; anotado no relatório da T5)
-    const erros = r.errors.filter((e) => !/Not allowed to load local resource: blob:/.test(e));
-    ok(!erros.length, erros.join(' | '));
+    // o corpo do iPhone (a imagem parada do motor) vai dentro do pacote e abre do disco
+    const corpo = await r.evaluate(async () => { const i = document.querySelector('img.motor-parado'); if (!i) return null; if (!i.complete) await new Promise((ok) => (i.onload = i.onerror = ok)); return { w: i.naturalWidth, src: i.getAttribute('src').slice(0, 15) }; });
+    console.log(`      corpo no pacote: ${JSON.stringify(corpo)}`);
+    ok(corpo?.w > 0 && corpo.src.startsWith('data:image/'), 'o corpo do iPhone não abriu no pacote: ' + JSON.stringify(corpo));
+    ok(!r.errors.length, r.errors.join(' | '));
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });

@@ -6953,6 +6953,10 @@ async function buildPackage() {
         motor3d?.limparClone(i),
         (i.style.transform = ""),
         (i.style.opacity = ""));
+      // a imagem parada do motor (o corpo do iPhone) é um blob: do app, que o
+      // arquivo aberto do disco não lê: vai dentro do pacote
+      for (const v of i.querySelectorAll('img[src^="blob:"]'))
+        v.src = await fileToDataUrl(await (await fetch(v.src)).blob());
       const [r, c] = devSize();
       let l =
           "background:#f2f2f4;background-image:radial-gradient(90% 70% at 50% 25%,rgba(255,255,255,.7),rgba(0,0,0,.05))",
