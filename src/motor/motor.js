@@ -18,7 +18,17 @@
 //     peças que o sistema do aparelho (src/sistema/) torna clicáveis. no = nó do GLB;
 //     caixa = caixa medida no modelo (espaço da cena do GLB), quando o botão não
 //     é um nó à parte. cantosDaPeca(nome) devolve onde ela aparece no host.
-import { WebGPURenderer, Scene, Group, Mesh, PlaneGeometry, MeshBasicMaterial, OrthographicCamera, Box3, Vector2, Vector3, Quaternion, Matrix4, BufferGeometry, Float32BufferAttribute, ShapeUtils, NoBlending, DoubleSide } from 'three/webgpu';
+//   tampa: { no, dobradica, base }: o grupo da tampa (MacBook) gira no eixo x que
+//     passa pelo centro do nó `dobradica`, conforme pose.lid (1 = em pé, a 90° da
+//     base; 0 = fechada sobre ela). A tela olha para o lado do nó `base`. De frente
+//     é sempre lid 1.
+//   paisagem: a tela fica com o lado maior na horizontal (sem isso, ele fica em pé).
+//   perspectiva: { distancia, altura }: câmera em perspectiva (e não ortográfica),
+//     olhando reto para a tela de frente, a `distancia` m dela e com o olho a
+//     `altura` m acima do fundo do aparelho. Com `quadro`: { w, h, tela: [x, y, tw, th] }
+//     (px de um host de w × h), a tela do modelo cai exatamente nesse retângulo.
+//   densidadeMax: densidade máxima da canvas (e da imagem parada) deste aparelho.
+import { WebGPURenderer, Scene, Group, Mesh, PlaneGeometry, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Box3, Vector2, Vector3, Quaternion, Matrix4, BufferGeometry, Float32BufferAttribute, ShapeUtils, NoBlending, DoubleSide } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -27,6 +37,7 @@ import { carregarEstudio, luzDoRenderizador, luzDaCena } from './estudio.js';
 
 export { FRENTE };
 export { IPHONE } from './aparelhos/iphone.js';
+export { MACBOOK } from './aparelhos/macbook.js';
 export { criarPalco3d, EASE_IO, GIRO_MS } from './palco3d.js';
 export { ligarSistemaIphone, limparCloneIphone } from '../sistema/iphone.js';
 
@@ -76,15 +87,20 @@ function malhasDaTela(raiz, no) {
   return out;
 }
 
-const caixa = (objs, b = new Box3()) => {
+// caixa no mundo; exata: pelos vértices (a do three transforma a caixa local de
+// cada malha e cresce quando a malha está girada, como a tela inclinada do MacBook)
+const caixa = (objs, b = new Box3(), exata = false) => {
   b.makeEmpty();
-  for (const o of objs) b.expandByObject(o);
+  for (const o of objs) b.expandByObject(o, exata);
   return b;
 };
 
-// gira o modelo para a tela olhar para a câmera (+Z), em pé (o render.ts faz igual)
-function deFrente(raiz, telas) {
-  raiz.updateMatrixWorld(true);
+// normal da tela no mundo (soma das normais dos triângulos), para fora do corpo:
+// o sentido sai do centro de `corpo` (o aparelho) para a tela. rumo: em vez disso, a
+// tela olha para o lado do centro de `rumo` (a base do MacBook: a tampa é fina
+// demais, e a dobradiça põe o centro dela na frente da tela)
+function normalDaTela(telas, corpo, rumo = null) {
+  corpo.updateMatrixWorld(true);
   const n = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3(), ab = new Vector3(), ac = new Vector3();
   for (const m of telas) {
     const pos = m.geometry.attributes.position, idx = m.geometry.index;
@@ -97,16 +113,25 @@ function deFrente(raiz, telas) {
       n.add(ab.subVectors(b, a).cross(ac.subVectors(c, a)));
     }
   }
-  if (n.lengthSq() === 0) return;
+  if (n.lengthSq() === 0) return null;
   n.normalize();
-  // o sentido certo sai do aparelho: do centro do modelo para a tela
-  const centro = caixa([raiz]).getCenter(new Vector3());
-  if (caixa(telas).getCenter(new Vector3()).sub(centro).dot(n) < 0) n.negate();
+  const centro = caixa([corpo]).getCenter(new Vector3()), tela = caixa(telas).getCenter(new Vector3());
+  const lado = rumo ? caixa([rumo]).getCenter(new Vector3()).sub(tela) : tela.sub(centro);
+  if (lado.dot(n) < 0) n.negate();
+  return n;
+}
+
+// gira o modelo para a tela olhar para a câmera (+Z), em pé (o render.ts faz igual);
+// paisagem: o lado maior da tela fica na horizontal
+function deFrente(raiz, telas, { rumo = null, paisagem = false } = {}) {
+  raiz.updateMatrixWorld(true);
+  const n = normalDaTela(telas, raiz, rumo);
+  if (!n) return;
   raiz.quaternion.premultiply(new Quaternion().setFromUnitVectors(n, new Vector3(0, 0, 1)));
   raiz.updateMatrixWorld(true);
-  // lado maior da tela em pé
+  // lado maior da tela em pé (ou deitado, na paisagem)
   const s = caixa(telas).getSize(new Vector3());
-  if (s.x > s.y) {
+  if (paisagem ? s.y > s.x : s.x > s.y) {
     raiz.quaternion.premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2));
     raiz.updateMatrixWorld(true);
   }
@@ -117,7 +142,9 @@ function deFrente(raiz, telas) {
 // tela olha para +Z: o contorno é achado no plano XY e o recorte fica em z, rente
 // à frente do vidro (com teste de profundidade: de costas, o corpo o esconde), no
 // espaço da 1ª malha da tela.
-function recorteDaTela(telas, z) {
+// ajuste { x, y, k }: o contorno encolhe (k < 1) em volta do ponto x, y; na câmera em
+// perspectiva, o recorte à frente da tela cai em cima dela
+function recorteDaTela(telas, z, ajuste = null) {
   const pontos = new Map(), arestas = new Map(), p = new Vector3();
   const chave = (x, y) => Math.round(x * 1e6) + ',' + Math.round(y * 1e6);
   for (const m of telas) {
@@ -160,8 +187,9 @@ function recorteDaTela(telas, z) {
   const tris = ShapeUtils.triangulateShape(melhor, []);
   const inv = new Matrix4().copy(telas[0].matrixWorld).invert();
   const xyz = [];
+  const { x: ax = 0, y: ay = 0, k = 1 } = ajuste || {};
   for (const tri of tris) for (const i of tri) {
-    p.set(melhor[i].x, melhor[i].y, z).applyMatrix4(inv);
+    p.set(ax + (melhor[i].x - ax) * k, ay + (melhor[i].y - ay) * k, z).applyMatrix4(inv);
     xyz.push(p.x, p.y, p.z);
   }
   const g = new BufferGeometry();
@@ -174,6 +202,22 @@ function recorteDaTela(telas, z) {
   r.renderOrder = 1e9;
   r.frustumCulled = false;
   return r;
+}
+
+// o z mais à frente do que fica na frente da tela (vidro, borda, câmera do entalhe):
+// os vértices de todas as malhas cujo x, y cai dentro da caixa bt da tela
+function frenteDaTela(raiz, bt) {
+  const v = new Vector3();
+  let z = bt.max.z;
+  raiz.traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      if (v.z > z && v.x > bt.min.x && v.x < bt.max.x && v.y > bt.min.y && v.y < bt.max.y) z = v.z;
+    }
+  });
+  return z;
 }
 
 // borda preta de baixo igual em todo o trecho reto (20% a 80% da largura da tela):
@@ -202,6 +246,28 @@ function faixaDeBaixo(raiz, telas, { material, alem = 0 }, bt, z) {
   f.frustumCulled = false;
   return f;
 }
+
+// tampa do MacBook: um grupo no eixo da dobradiça (x, pelo centro do nó da
+// dobradiça), no espaço do pai da tampa, com a tampa dentro. A tela olha para o
+// lado da base (nó `base`). zero = o ângulo do grupo com a tampa em pé (lid 1): o
+// quanto ela está inclinada para trás no modelo.
+// Fechar (lid 0) gira mais 90°, para a frente, até a tela olhar para baixo.
+function montarTampa(raiz, telas, { no, dobradica, base }) {
+  const tampa = raiz.getObjectByName(no), eixo = raiz.getObjectByName(dobradica), corpo = raiz.getObjectByName(base);
+  if (!tampa?.parent || !eixo || !corpo) throw new Error('motor: tampa não achada: ' + [no, dobradica, base].join(' / '));
+  raiz.updateMatrixWorld(true);
+  const pai = tampa.parent, grupo = new Group();
+  grupo.name = 'eixo da tampa';
+  grupo.position.copy(pai.worldToLocal(caixa([eixo]).getCenter(new Vector3())));
+  pai.add(grupo);
+  grupo.updateMatrixWorld(true);
+  grupo.attach(tampa);
+  // a normal da tela no espaço do pai: (0, sen a, cos a), a = inclinação para trás
+  const n = normalDaTela(telas, tampa, corpo).transformDirection(new Matrix4().copy(pai.matrixWorld).invert());
+  return { grupo, base: corpo, zero: Math.atan2(n.y, n.z) };
+}
+// ângulo do eixo da tampa para a abertura lid (1 = em pé, 0 = fechada)
+const anguloDaTampa = (t, lid) => t.zero + (1 - lid) * (Math.PI / 2);
 
 function liberarMaterial(m) {
   for (const k in m) if (m[k]?.isTexture) m[k].dispose();
@@ -239,7 +305,11 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   const scene = new Scene();
   const pivo = new Group(); // gira em torno do centro do aparelho
   scene.add(pivo);
-  const camera = new OrthographicCamera();
+  const orto = new OrthographicCamera(), persp = new PerspectiveCamera();
+  // a câmera do aparelho de agora: ortográfica, ou em perspectiva (desc.perspectiva)
+  let camera = orto;
+  // perspectiva: o olho, a tela de frente (mundo) e onde ela cai no host (frações)
+  const vista = { olho: new Vector3(), tela: new Box3(), alvo: [0, 0, 1, 1] };
   // fundo da tela (por baixo do site): branco no claro, preto no escuro. O
   // WebGPURenderer faz o tone mapping no quadro inteiro (toneMapped não vale),
   // então o branco vai acima de 1 para o ACES devolver 255.
@@ -252,12 +322,16 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   const v = new Vector3();
   const meia = { x: 1, y: 1, raio: 1 };
   let renderer = null, device = null, canvas = null;
-  let desc = null, raiz = null, telas = [], fin = null;
+  // tampa: a do aparelho de agora (montarTampa), ou null
+  let desc = null, raiz = null, telas = [], fin = null, tampa = null;
   let dormindo = true, descartado = false, recuperando = false, vez = 0;
   let w = 0, h = 0, anim = null, raf = 0;
   // margem da canvas em volta do host (px CSS), para o aparelho caber nela girando;
   // pr = densidade da canvas (parado: dpr; girando, o palco pode pedir outra)
   let mx = 0, my = 0, pr = dpr;
+  // a densidade usada: pr, até o máximo do aparelho (densidadeMax: o MacBook tem
+  // um host de 1922 × 1216 px; a 3× a canvas passaria de 20 milhões de pixels)
+  const densidadeUsada = () => Math.min(pr, desc?.densidadeMax || Infinity);
 
   async function montar(p) {
     const r = new WebGPURenderer({ antialias: true, alpha: true, device: p.device, forceWebGL: p.tipo === 'webgl2', powerPreference: 'high-performance' });
@@ -287,7 +361,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     device = p.device ?? null;
     luzDoRenderizador(r);
     r.setClearColor(0x000000, 0);
-    r.setPixelRatio(pr);
+    r.setPixelRatio(densidadeUsada());
     // WebGL: contexto perdido (o three avisa por aqui); WebGPU: device.lost abaixo
     r.onDeviceLost = () => r === renderer && perdeu();
     device?.lost.then(() => device === p.device && renderer === r && perdeu());
@@ -350,20 +424,49 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
     h = host.clientHeight;
     if (!renderer || !w || !h) return;
     renderer.setSize(w + 2 * mx, h + 2 * my, false);
+    if (camera === persp) return medirPerspectiva();
     // ortográfica de frente, justa no aparelho, no formato do host; a margem
     // estende a vista sem mudar a escala (o aparelho fica no mesmo lugar)
     const aspecto = w / h;
     const hx0 = desc?.esticar ? meia.x : Math.max(meia.x, meia.y * aspecto), hy0 = desc?.esticar ? meia.y : hx0 / aspecto;
     const hx = (hx0 * (w + 2 * mx)) / w, hy = (hy0 * (h + 2 * my)) / h;
-    camera.left = -hx; camera.right = hx; camera.top = hy; camera.bottom = -hy;
+    orto.left = -hx; orto.right = hx; orto.top = hy; orto.bottom = -hy;
     // profundidade justa na esfera do aparelho: com 0,01 a 20 m, o recorte e a faixa
     // de baixo (planos quase no mesmo z) brigavam ("z-fighting") com o aparelho inclinado
     const dist = meia.raio * 2 + 10;
-    camera.near = dist - meia.raio * 1.2; camera.far = dist + meia.raio * 1.2;
-    camera.position.set(0, 0, dist);
-    camera.lookAt(0, 0, 0);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
+    orto.near = dist - meia.raio * 1.2; orto.far = dist + meia.raio * 1.2;
+    orto.position.set(0, 0, dist);
+    orto.lookAt(0, 0, 0);
+    orto.updateProjectionMatrix();
+    orto.updateMatrixWorld();
+  }
+
+  // perspectiva: o olho fica parado, olhando para -Z; o frustum (assimétrico) é o
+  // que leva a tela de frente (vista.tela, no plano dela) ao retângulo vista.alvo do
+  // host, nos dois eixos (a razão do painel do modelo pode ser um pouco outra). A
+  // margem estende o frustum na mesma escala. Profundidade justa na esfera do aparelho.
+  function medirPerspectiva() {
+    const o = vista.olho, t = vista.tela, [fx, fy, fw, fh] = vista.alvo;
+    const near = Math.max(0.01, o.z - meia.raio * 1.2), far = o.z + meia.raio * 1.2, k = near / (o.z - t.max.z);
+    // no plano near: u = (X - olho) · k; no host (NDC): ndc = A · u + B
+    const u0 = (t.min.x - o.x) * k, u1 = (t.max.x - o.x) * k, v0 = (t.min.y - o.y) * k, v1 = (t.max.y - o.y) * k;
+    const a0 = 2 * fx - 1, a1 = 2 * (fx + fw) - 1, b0 = 1 - 2 * (fy + fh), b1 = 1 - 2 * fy;
+    const Ax = (a1 - a0) / (u1 - u0), Bx = a0 - Ax * u0, Ay = (b1 - b0) / (v1 - v0), By = b0 - Ay * v0;
+    let l = -(1 + Bx) / Ax, r = (1 - Bx) / Ax, b = -(1 + By) / Ay, tp = (1 - By) / Ay;
+    const ex = ((r - l) * mx) / w, ey = ((tp - b) * my) / h;
+    l -= ex; r += ex; b -= ey; tp += ey;
+    // frustum assimétrico pelo setViewOffset: é o caminho do próprio three (o
+    // renderizador refaz a matriz por ele quando troca o sistema de coordenadas)
+    const W = Math.max(-l, r), H = Math.max(-b, tp);
+    persp.near = near;
+    persp.far = far;
+    persp.zoom = 1;
+    persp.fov = (2 * Math.atan(H / near)) / GRAU;
+    persp.aspect = W / H;
+    persp.setViewOffset(2 * W, 2 * H, l + W, H - tp, r - l, tp - b);
+    persp.position.copy(o);
+    persp.quaternion.identity();
+    persp.updateMatrixWorld();
   }
   const ro = new ResizeObserver(() => {
     medir();
@@ -372,6 +475,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
   ro.observe(host);
 
   function aplicarPose(p) {
+    if (tampa) tampa.grupo.rotation.x = anguloDaTampa(tampa, p.lid ?? 1);
     pivo.rotation.set(p.pitch * GRAU, p.yaw * GRAU, (p.roll + (p.land ? 90 : 0)) * GRAU, 'YXZ');
     pivo.updateMatrixWorld(true);
   }
@@ -438,6 +542,13 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
         liberar(nova, telaMat);
         throw new Error('motor: tela não achada: ' + d.tela.no);
       }
+      let tp = null;
+      try {
+        tp = d.tampa ? montarTampa(nova, ts, d.tampa) : null;
+      } catch (e) {
+        liberar(nova, telaMat);
+        throw e;
+      }
       if (raiz) {
         pivo.remove(raiz);
         liberar(raiz, telaMat);
@@ -445,12 +556,17 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       desc = d;
       raiz = nova;
       telas = ts;
+      tampa = tp;
       pivo.rotation.set(0, 0, 0);
       pivo.updateMatrixWorld(true);
       pivo.add(raiz);
-      deFrente(raiz, telas);
-      // centro do aparelho na origem; a câmera fica justa nele (folga do render.ts)
-      const b = caixa([raiz]), s = b.getSize(new Vector3());
+      // de frente é com a tampa em pé
+      if (tampa) tampa.grupo.rotation.x = anguloDaTampa(tampa, 1);
+      deFrente(raiz, telas, { rumo: tampa?.base, paisagem: !!d.paisagem });
+      // centro do aparelho na origem; a câmera fica justa nele (folga do render.ts).
+      // Com a tampa (MacBook), caixas exatas: as malhas da tampa estão giradas
+      const exata = !!tampa;
+      const b = caixa([raiz], undefined, exata), s = b.getSize(new Vector3());
       raiz.position.sub(b.getCenter(new Vector3()));
       raiz.updateMatrixWorld(true);
       const folga = s.y * 0.004;
@@ -462,16 +578,28 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
         for (const m of [].concat(t.material)) if (m !== telaMat) liberarMaterial(m);
         t.material = telaMat;
       }
-      const bt = caixa(telas);
+      const bt = caixa(telas, undefined, exata);
       cantosLocais[0].set(bt.min.x, bt.max.y, bt.max.z);
       cantosLocais[1].set(bt.max.x, bt.max.y, bt.max.z);
       cantosLocais[2].set(bt.max.x, bt.min.y, bt.max.z);
       cantosLocais[3].set(bt.min.x, bt.min.y, bt.max.z);
       for (const c of cantosLocais) telas[0].worldToLocal(c);
       // rente à frente do aparelho (o vidro), um pouco à frente para vencer a profundidade
-      const zFrente = b.max.z - b.getCenter(new Vector3()).z + s.z * 0.002;
+      let zFrente = b.max.z - b.getCenter(new Vector3()).z + s.z * 0.002, ajuste = null;
+      camera = d.perspectiva ? persp : orto;
+      if (d.perspectiva) {
+        // na perspectiva o recorte fica rente à frente da tela (e não do aparelho: a
+        // base vem 22 cm para a frente), e encolhe o tanto que fica mais perto do
+        // olho, para cair em cima da tela
+        const bc = caixa([raiz], undefined, true), { distancia, altura } = d.perspectiva, q = d.quadro;
+        vista.tela.copy(bt);
+        vista.olho.set((bt.min.x + bt.max.x) / 2, bc.min.y + altura, bt.max.z + distancia);
+        vista.alvo = [q.tela[0] / q.w, q.tela[1] / q.h, q.tela[2] / q.w, q.tela[3] / q.h];
+        zFrente = frenteDaTela(raiz, bt) + 0.0002;
+        ajuste = { x: vista.olho.x, y: vista.olho.y, k: (vista.olho.z - zFrente) / (vista.olho.z - bt.max.z) };
+      }
       if (d.tela.recorte) {
-        const r = recorteDaTela(telas, zFrente);
+        const r = recorteDaTela(telas, zFrente, ajuste);
         if (!r) throw new Error('motor: contorno da tela não achado: ' + d.tela.no);
         telas[0].add(r);
       }
@@ -481,6 +609,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
         f ? telas[0].add(f) : console.warn('motor: borda de baixo não achada: ' + d.tela.bordaDeBaixo.material);
       }
       pintar();
+      renderer?.setPixelRatio(densidadeUsada());
       medir();
       // compila os shaders já, sem travar a página no 1º quadro
       if (renderer) await renderer.compileAsync(scene, camera);
@@ -587,7 +716,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       mx = x;
       my = y;
       pr = densidade;
-      renderer?.setPixelRatio(pr);
+      renderer?.setPixelRatio(densidadeUsada());
       estilo();
       medir();
       if (!dormindo && !anim) desenhar();
@@ -609,6 +738,7 @@ export async function criarMotor(host, { dpr = 1 } = {}) {
       if (raiz) liberar(raiz, telaMat);
       raiz = null;
       telas = [];
+      tampa = null;
       telaMat.dispose();
       desmontar();
     },

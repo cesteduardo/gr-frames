@@ -1,7 +1,8 @@
 // GR Frames · palco 3D (3.0): liga o motor ao app ("3D em movimento, foto parada").
 //
 // Parado: a imagem congelada do motor (img.motor-parado) fica no lugar da foto da
-// .ip-photo e a canvas dorme. Rolar o site fica igual à 2.6: uma imagem e o iframe.
+// .ip-photo (iPhone) ou da arte de CSS do corpo (.mb-photo, MacBook Pro com
+// ?mac=3d) e a canvas dorme. Rolar o site fica igual à 2.6: uma imagem e o iframe.
 //
 // Girando: a canvas acorda, maior que o aparelho (girado, ele sai da caixa), e a
 // tela do HTML inteira (barra de status, site, Safari, ilha) fica presa à tela do
@@ -51,6 +52,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
   let dev = null, tela = null, corpo = null, sombra = null;
   let desc = null, fin = null, escuro = false;
   let vez = 0; // congelamentos: só o último vale
+  let trocas = 0; // trocas de aparelho: só a última vale
   let semTamanho = false; // um congelamento ficou para quando o host tiver tamanho
   let giro = null; // o giro em curso
   let desc0 = [0, 0]; // do host à tela, no espaço do .ip-body
@@ -164,7 +166,7 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
 
     // liga o palco ao aparelho de agora; devolve true se mudou de aparelho
     prender(d, f) {
-      const t = d?.querySelector('.screen') || f?.closest('.screen'), foto = d?.querySelector('.ip-photo');
+      const t = d?.querySelector('.screen') || f?.closest('.screen'), foto = d?.querySelector('.ip-photo, .mb-photo');
       if (!d || !t || !foto) return palco.soltar(), false;
       if (d === dev && t === tela && host.parentNode === foto) return false;
       cancelarGiro();
@@ -251,10 +253,14 @@ export function criarPalco3d(devEl, frame, motor, { dpr = 2, aoFalhar = (e) => c
     async trocar(d, f) {
       cancelarGiro();
       fin = f;
+      const minha = ++trocas;
       if (d !== desc) {
         vez++;
         desc = null;
         await motor.carregar(d);
+        // outra troca começou enquanto este modelo carregava (iPhone e MacBook
+        // trocados depressa): o motor já carrega o outro, este não vale mais
+        if (minha !== trocas) return;
         desc = d;
       }
       motor.cor(fin);

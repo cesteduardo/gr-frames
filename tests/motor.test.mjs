@@ -91,3 +91,36 @@ test('build: o ?v= do index.html troca a versão inteira, com pré-lançamento',
   const html = '<script src="app.min.js?v=3.0.0-a1"></script><link href="style.min.css?v=2.6.6">';
   assert.equal(html.replace(re, '?v=3.0.0-a2'), '<script src="app.min.js?v=3.0.0-a2"></script><link href="style.min.css?v=3.0.0-a2">');
 });
+
+// MacBook Pro 14" (Fase 2): as cores do corpo saem de DEVICES.macbook.finishes (m0 a m3)
+const { MACBOOK, ACABAMENTOS } = await import('../src/motor/aparelhos/macbook.js').catch(() => ({}));
+test('MACBOOK: as cores m0 a m3 são as de DEVICES.macbook.finishes', () => {
+  assert.ok(MACBOOK && ACABAMENTOS, 'src/motor/aparelhos/macbook.js não exporta MACBOOK e ACABAMENTOS');
+  const bloco = fonte('src/app.js').match(/macbook: \{\s*name: 'MacBook Pro 14"',\s*finishes: \{([\s\S]*?)\n {6}\},\n {4}\},/)[1];
+  const css = {};
+  for (const [, nome, corpo] of bloco.matchAll(/(?:"([^"]+)"|(\w+)): \{([^}]*)\}/g).map((m) => [m[0], m[1] || m[2], m[3]]))
+    css[nome] = Object.fromEntries([...corpo.matchAll(/(m[0-3]): "(#[0-9a-f]{6})"/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(Object.keys(css), ['Prateado', 'Preto espacial']);
+  assert.deepEqual(ACABAMENTOS, css);
+  assert.deepEqual(MACBOOK.cores, ['Prateado', 'Preto espacial']);
+  // cada cor pinta o corpo com tons do próprio acabamento, e só com eles
+  for (const fin of MACBOOK.cores) {
+    const tons = new Set(Object.values(css[fin]));
+    const usados = Object.values(MACBOOK.materiais(fin)).map((p) => p.color);
+    assert.ok(usados.length >= 2, `${fin}: poucos materiais pintados`);
+    for (const c of usados) assert.ok(tons.has(c), `${fin}: ${c} não é m0 a m3`);
+  }
+  // cor desconhecida cai na primeira
+  assert.deepEqual(MACBOOK.materiais('???'), MACBOOK.materiais('Prateado'));
+});
+test('MACBOOK: aberto de frente (lid 1) e fechado (lid 0)', () => {
+  assert.ok(MACBOOK, 'sem MACBOOK');
+  assert.deepEqual(MACBOOK.poses.aberto, { ...FRENTE, lid: 1 });
+  assert.deepEqual(MACBOOK.poses.fechado, { ...FRENTE, lid: 0 });
+  assert.equal(MACBOOK.glb, 'modelos/macbook-pro-14.glb');
+  assert.ok(MACBOOK.tela.no && MACBOOK.tampa.no && MACBOOK.tampa.dobradica, 'nós da tela, da tampa e da dobradiça');
+  // a tela do modelo cai no retângulo da .mb-screen da 2.6 dentro do host
+  const { w, h, tela: [x, y, tw, th] } = MACBOOK.quadro;
+  assert.deepEqual([tw, th], [1512, 982]);
+  assert.ok(x > 0 && y > 0 && x + tw < w && y + th < h);
+});

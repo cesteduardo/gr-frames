@@ -12,6 +12,11 @@ adaptações: vista de frente, tela recortada e cores do acabamento.
   vivo no app (motor 3D, assets/modelos/iphone-17-pro.glb), com as texturas
   reduzidas e regravadas em WebP para o navegador e a tela trocada pela do app.
   https://sketchfab.com/3d-models/iphone-17-pro-4541aa8a28324b33a2baaf81d263aaec
+- **2021 Macbook Pro 14" (M1 Pro / M1 Max)**, por akshatmittal. Corpo do MacBook
+  Pro 14", como modelo 3D ao vivo no app (motor 3D,
+  assets/modelos/macbook-pro-14.glb), com a tampa que gira na dobradiça, as cores
+  do acabamento e a tela trocada pela do app.
+  https://sketchfab.com/3d-models/2021-macbook-pro-14-m1-pro-m1-max-f6b0b940fb6a4286b18a674ef32af2d3
 
 Versões otimizadas para navegador do projeto aberto mok
 (https://github.com/newomp4/mok), que converteu as texturas sem alterar a

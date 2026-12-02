@@ -6709,6 +6709,36 @@ body.d3-on .readout {
 .motor-sombra.deitado {
   background-image: url("assets/frames/iphone-sombra-deitado.webp");
 }
+/* MacBook Pro no motor 3D (Fase 2, só com ?mac=3d): a imagem parada fica por cima
+   da tampa (a tela do modelo sai transparente e o site aparece por ela), numa caixa
+   40 px maior que o .macbook em cada lado (src/motor/aparelhos/macbook.js, FOLGA):
+   o modelo passa um pouco da caixa do CSS. Da arte de CSS do corpo ficam a borda
+   preta e o filete da tela (vistos só pelo vão) e a sombra do chão. */
+.mb-photo {
+  position: absolute;
+  left: -40px;
+  top: -40px;
+  width: 1922px;
+  height: 1216px;
+  pointer-events: none;
+  z-index: 3;
+}
+.mb-photo .motor-host {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.macbook.motor3d .mb-lid {
+  background: none;
+  box-shadow: none;
+  z-index: 1;
+}
+.macbook.motor3d .mb-hinge,
+.macbook.motor3d .mb-base,
+.macbook.motor3d .mb-feet {
+  visibility: hidden;
+}
 .iphone .ip-band {
   background: none;
   box-shadow: none;

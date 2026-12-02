@@ -694,6 +694,126 @@ await test('motor: cor trocada com o Comparar aberto, o iPhone fica no motor', a
     ok(!q.errors.length, q.errors.join(' | '));
   } finally { await q.context().close(); }
 });
+// MacBook Pro 14" no motor (Fase 2): só com ?mac=3d. A régua é a da 2.6 de CSS: o
+// site no mesmo lugar (1 px) e o contorno do aparelho a até 2% da caixa do corpo CSS
+const MAC_IMG = '.dev.macbook img.motor-parado[data-desc="macbook"][data-cor]:not([hidden])';
+const abrirMac = async (url) => {
+  const q = await page();
+  await q.goto(url);
+  await q.waitForTimeout(800);
+  await q.click('#deviceSeg [data-device="macbook"]');
+  await q.waitForTimeout(1600);
+  return q;
+};
+const motorMac = async () => {
+  const q = await abrirMac(BASE + '?mac=3d');
+  await q.waitForSelector(MAC_IMG, { timeout: 30000 });
+  return q;
+};
+// a tela e o corpo da 2.6 (página com ?motor=css): o iframe, a .mb-screen e a caixa
+// que junta a tampa, a base e os pés, em px da página
+const reguaMac = () => {
+  const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+  const partes = [...document.querySelectorAll('.dev.macbook .mb-lid, .dev.macbook .mb-base, .dev.macbook .mb-feet i')].map(r);
+  const corpo = [Math.min(...partes.map((p) => p[0])), Math.min(...partes.map((p) => p[1])), Math.max(...partes.map((p) => p[2])), Math.max(...partes.map((p) => p[3]))];
+  return { iframe: r(document.querySelector('.dev iframe')), tela: r(document.querySelector('.dev .mb-screen')), corpo };
+};
+// a parte não transparente da imagem parada (alfa > 0) e o vão da tela (alfa < 50%
+// a partir do meio: na linha do meio e na coluna a 1/4 da largura, longe do entalhe),
+// em px da página
+const imagemMac = () => {
+  const i = document.querySelector('.dev img.motor-parado'), W = i.naturalWidth, H = i.naturalHeight;
+  const k = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true });
+  k.drawImage(i, 0, 0);
+  const d = k.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const a = (x, y) => d[(y * W + x) * 4 + 3];
+  const cy = H >> 1, cx = W >> 2;
+  let l = W >> 1, r = W >> 1, t = cy, b = cy;
+  while (l > 0 && a(l - 1, cy) < 128) l--;
+  while (r < W && a(r, cy) < 128) r++;
+  while (t > 0 && a(cx, t - 1) < 128) t--;
+  while (b < H && a(cx, b) < 128) b++;
+  const R = i.getBoundingClientRect(), X = (x) => R.left + (x * R.width) / W, Y = (y) => R.top + (y * R.height) / H;
+  return { corpo: [X(x0), Y(y0), X(x1 + 1), Y(y1 + 1)], vao: [X(l), Y(t), X(r), Y(b)], img: [W, H], backend: window.grfMotor?.backend };
+};
+const fix = (a) => a.map((x) => +x.toFixed(2));
+await test('motor MacBook: o site ocupa a tela certa', async () => {
+  const c = await abrirMac(BASE + '?motor=css');
+  let css;
+  try { css = { fits: await frameFits(c), ...(await c.evaluate(reguaMac)) }; } finally { await c.context().close(); }
+  const q = await motorMac();
+  try {
+    const f = await frameFits(q);
+    ok(f.iw === f.vp && f.iw === css.fits.iw, `o site recebe ${f.iw} pt, devia ser ${f.vp} (2.6: ${css.fits.iw})`);
+    ok(Math.abs(f.fw - f.vw) <= 1 && Math.abs(f.fw - css.fits.fw) <= 1, `iframe ${f.fw}px numa tela de ${f.vw}px (2.6: ${css.fits.fw})`);
+    const m = await q.evaluate(reguaMac), im = await q.evaluate(imagemMac);
+    const dIframe = m.iframe.map((v, i) => v - css.iframe[i]), dVao = im.vao.map((v, i) => v - css.tela[i]);
+    console.log(`      iframe − 2.6: ${JSON.stringify(fix(dIframe))} · vão da imagem − .mb-screen da 2.6: ${JSON.stringify(fix(dVao))} (${im.backend}, ${im.img.join(' × ')})`);
+    ok(dIframe.every((v) => Math.abs(v) <= 1), 'o iframe saiu do lugar da 2.6: ' + JSON.stringify(fix(dIframe)));
+    ok(dVao.every((v) => Math.abs(v) <= 1), 'o vão da tela do modelo não bate com a .mb-screen da 2.6: ' + JSON.stringify(fix(dVao)));
+    await noLeftovers(q);
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor MacBook: contorno a 2% da 2.6', async () => {
+  const c = await abrirMac(BASE + '?motor=css');
+  let css;
+  try { css = await c.evaluate(reguaMac); } finally { await c.context().close(); }
+  const q = await motorMac();
+  try {
+    for (const cor of ['Prateado', 'Preto espacial']) {
+      await q.click(`#swatches button[title="${cor}"]`);
+      await q.waitForSelector(`${MAC_IMG.replace('[data-cor]', `[data-cor="${cor}"]`)}`, { timeout: 15000 });
+      const im = await q.evaluate(imagemMac);
+      const L = im.corpo[2] - im.corpo[0], A = im.corpo[3] - im.corpo[1], Lc = css.corpo[2] - css.corpo[0], Ac = css.corpo[3] - css.corpo[1];
+      const dl = (L / Lc - 1) * 100, da = (A / Ac - 1) * 100;
+      console.log(`      ${cor} (${im.backend}): motor ${L.toFixed(1)} × ${A.toFixed(1)} · 2.6 ${Lc.toFixed(1)} × ${Ac.toFixed(1)} · largura ${dl.toFixed(2)}%, altura ${da.toFixed(2)}% · caixa − 2.6 ${JSON.stringify(fix(im.corpo.map((v, i) => v - css.corpo[i])))}`);
+      ok(Math.abs(dl) <= 2 && Math.abs(da) <= 2, `${cor}: contorno fora dos 2% (largura ${dl.toFixed(2)}%, altura ${da.toFixed(2)}%)`);
+    }
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor MacBook: parado, sem canvas viva', async () => {
+  const q = await motorMac();
+  try {
+    await q.waitForTimeout(1000);
+    const r = await q.evaluate(() => {
+      const c = document.querySelector('.dev canvas.motor'), i = document.querySelector('.dev img.motor-parado');
+      return [!!c && c.hidden, !!i && !i.hidden && i.offsetWidth > 0 && getComputedStyle(i).visibility !== 'hidden' && i.complete && i.naturalWidth > 0, window.grfMotor?.desenhando, devEl.classList.contains('motor3d')];
+    });
+    ok(r[0] && r[1] && r[2] === false && r[3], 'parado: ' + JSON.stringify(r));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('sem ?mac=3d, MacBook no CSS', async () => {
+  const q = await page(), pedidos = [];
+  try {
+    q.on('request', (r) => pedidos.push(r.url()));
+    await q.goto(BASE);
+    await q.waitForSelector('.dev img.motor-parado[data-cor]', { timeout: 30000 });
+    await q.click('#deviceSeg [data-device="macbook"]');
+    await q.waitForTimeout(3000);
+    const glb = pedidos.filter((u) => /macbook-pro-14\.glb/.test(u));
+    ok(!glb.length, 'sem ?mac=3d baixou o modelo do MacBook: ' + glb.join(', '));
+    const r = await q.evaluate(() => ({ motor3d: devEl.classList.contains('motor3d'), img: !!document.querySelector('.dev.macbook img.motor-parado'), tampa: getComputedStyle(document.querySelector('.dev .mb-lid')).backgroundImage !== 'none', base: document.querySelector('.dev .mb-base').offsetWidth > 0 }));
+    ok(!r.motor3d && !r.img && r.tampa && r.base, 'sem ?mac=3d o MacBook devia ser o de CSS: ' + JSON.stringify(r));
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
+await test('motor MacBook: o Neo fica no CSS, mesmo com ?mac=3d', async () => {
+  const q = await motorMac();
+  try {
+    await q.click('#modelBtn');
+    await q.waitForTimeout(1800);
+    const r = await q.evaluate(() => ({ neo: modelId('macbook') === 'neo', motor3d: devEl.classList.contains('motor3d'), img: !!document.querySelector('.dev.macbook img.motor-parado'), iw: document.querySelector('.dev iframe').contentWindow.innerWidth }));
+    ok(r.neo && !r.motor3d && !r.img && r.iw === 1408, 'Neo com ?mac=3d: ' + JSON.stringify(r));
+    await q.click('#modelBtn');
+    await q.waitForSelector(MAC_IMG, { timeout: 15000 });
+    ok(!q.errors.length, q.errors.join(' | '));
+  } finally { await q.context().close(); }
+});
 // iPhone no motor (3.0) funciona como iPhone (src/sistema/iphone.js). Seletores reais
 // do template: a barra do Safari é .ios-safari, a de status .ios-status, a barrinha
 // de baixo .ios-home e a ilha .ip-island (Ruling D: vale o comportamento)

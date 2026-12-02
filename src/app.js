@@ -681,7 +681,7 @@ const macMenuRight = () =>
     </div><i class="rim mb-rim"></i><div class="glare"></div></div></div>
     <div class="mb-hinge"></div><div class="mb-base"><i></i></div><div class="mb-feet"><i></i><i></i></div><i class="floor mb-floor"></i>
   </div>`
-        : `<div class="dev macbook unit">
+        : `<div class="dev macbook unit">${MAC3D ? '\n    <i class="mb-photo" aria-hidden="true"></i>' : ""}
     <div class="mb-lid"><div class="mb-bezel"><div class="screen mb-screen">
       ${macMenu()}${safariMac()}<div class="viewport"></div>
       <div class="mb-notch"><i></i></div>
@@ -1118,6 +1118,9 @@ const stage = $("#stage"),
   deviceBox = $("#device");
 // iPhone do motor 3D (padrão desde a 3.0.0-a2; ?motor=css desliga): ver o fim do arquivo. { sincronizar, tema, esperar, ativo, girar }
 let motor3d = null;
+// MacBook Pro no motor 3D (Fase 2): só com ?mac=3d, até a aprovação. Sem ele, o
+// MacBook é o de CSS e o modelo nem é baixado. O Neo fica sempre no CSS.
+const MAC3D = /[?&]mac=3d\b/.test(location.search);
 let devEl = null,
   units = [],
   focused = null;
@@ -7092,7 +7095,8 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
 // prefs.motor = "css" ficam no caminho da 2.6 (nada do motor é baixado); ?motor=3d
 // ou prefs.motor = "3d" pedem o motor; sem nada, motor. Como o "3d" e o padrão dão
 // no mesmo, basta olhar o "css". Sem placa de vídeo, fica o aparelho de CSS.
-// Por enquanto só o iPhone vem do motor (src/motor/palco3d.js). Parado, um quadro
+// O iPhone vem do motor (src/motor/palco3d.js); o MacBook Pro também, com ?mac=3d
+// (a .mb-photo do template recebe a imagem parada). Parado, um quadro
 // de frente, congelado numa imagem (img.motor-parado), toma o lugar da foto da
 // .ip-photo e gira e amplia (Pro Max) junto com o .ip-body, como a foto da 2.6; a
 // canvas dorme. Girando, o modelo gira de verdade na canvas e a tela do HTML (o
@@ -7114,6 +7118,13 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           sisOff = null;
         const corIphone = () => prefs.finish[finishKey("iphone")],
           noIphone = () => prefs.device === "iphone" && !!devEl?.querySelector(".ip-photo"),
+          // MacBook Pro com ?mac=3d (o template só tem a .mb-photo nesse caso)
+          corMac = () => prefs.finish[finishKey("macbook")],
+          noMac = () =>
+            MAC3D &&
+            prefs.device === "macbook" &&
+            modelId("macbook") === "pro" &&
+            !!devEl?.querySelector(".mb-photo"),
           sistema = () => {
             sisDev !== devEl &&
               (sisOff?.(),
@@ -7139,9 +7150,11 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           palco = m.criarPalco3d(null, null, motor, { dpr, aoFalhar: desligar });
         host.addEventListener("motor:perdido", () => desligar());
         palco.tema(devDark());
-        noIphone() && palco.prender(devEl, devEl.querySelector("iframe"));
+        (noIphone() || noMac()) && palco.prender(devEl, devEl.querySelector("iframe"));
         try {
-          await palco.trocar(m.IPHONE, corIphone());
+          // o modelo do aparelho de agora (o MacBook só com ?mac=3d); os outros
+          // aparelhos começam com o iPhone carregado, para quando ele vier
+          await (noMac() ? palco.trocar(m.MACBOOK, corMac()) : palco.trocar(m.IPHONE, corIphone()));
         } catch (e) {
           // sem canvas escondida, contexto vivo nem ResizeObserver
           throw (desligar(), e);
@@ -7170,6 +7183,13 @@ $("#sidePresent").onclick = (e) => presentMenu(e.currentTarget);
           // chamado a cada setFinish (troca de cor e de aparelho): o palco vai para
           // o iPhone de agora (ou sai); aparelho novo, mostra; cor nova, muda direto
           sincronizar() {
+            if (noMac())
+              return (
+                semSistema(),
+                palco.prender(devEl, devEl.querySelector("iframe"))
+                  ? palco.trocar(m.MACBOOK, corMac()).catch(desligar)
+                  : palco.cor(corMac())
+              );
             if (!noIphone()) return (semSistema(), palco.soltar());
             (palco.prender(devEl, devEl.querySelector("iframe"))
               ? palco.trocar(m.IPHONE, corIphone()).catch(desligar)
